@@ -316,6 +316,18 @@
 
   // Runs at document_start: on slow connections the video plays long before the page finishes loading.
   // YouTube is a single-page app: the player can appear late or be replaced.
+  // Right-click: remember the video under the mouse, and show Chrome's menu instead of
+  // the player's own one (Shift + right-click still opens that).
+  addEventListener("contextmenu", (event) => {
+    const { videoId } = pageInfo();
+    const onPlayer = videoId && event.target.closest?.("#movie_player, #shorts-player");
+    const card = event.target.closest?.("a[href*='/watch?'], a[href*='/shorts/']") || event.target
+      .closest?.("ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, yt-lockup-view-model")
+      ?.querySelector("a[href*='/watch?'], a[href*='/shorts/']");
+    state.menuLink = onPlayer ? `https://www.youtube.com/watch?v=${videoId}` : card?.href || null;
+    if (onPlayer && !event.shiftKey) event.stopImmediatePropagation();
+  }, true);
+
   YTD.start({
     tick: placeButton,
     onChange: () => { renderButton(); panel?.refresh?.(); },

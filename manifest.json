@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Video Downloader by Amir Ali",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Download videos from YouTube, Instagram, X, TikTok, Facebook, Pinterest and more, in the quality you choose or as MP3.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxwZfFoO2wdECvHeH2hka4+DtM7aYZJptBpUibkQEJXf2EE0GA+jRUMeUwKqngMIAk9SOFV3bsFok/51QyKfDxGZdVvhI520129ftwW7miVS1ApOUQnl6dqVi+hiZaAZNtwVS2nbrzQavSYQKxwH3YZFSutY9lbnVCXI3IJqGidQ3+9bWPuMyITM8lQI3oHYSpqmOO9wEXyyV9ekUOKUoYOg9ivuStsDNZUCjyigyvkY6b8T3jJcL+dkeaPprQlpaM+TfyYGbAknqNjOsorMtp24sQZa92UvhLvYZhvSkSumlkVzqR2I57K/LAYIrgZyYNE7KOpwTPidSy3DUfas7bQIDAQAB",
   "permissions": [
     "nativeMessaging",
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting",
+    "contextMenus"
   ],
   "background": {
     "service_worker": "background.js"

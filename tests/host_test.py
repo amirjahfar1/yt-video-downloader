@@ -191,6 +191,8 @@ def unit(_client):
     assert host.pick(hd, 1080, False)[::2] == ("p720", "720p"), "720p when there is no 1080p"
     assert host.pick(info, 144, False)[2] == "720p"
     assert host.pick(info, 0, True) == ("orig", 10, "MP3")
+    wide = {"formats": [video("named", "2160p", "vp9", 3840, 1920), video("hls", "", "vp9", 3840, 1920, protocol="m3u8_native")]}
+    assert list(host.best_videos(wide)) == [2160], "one row per size, also for wide videos"
     assert host.safe_folder("../../a/b:$HOME") == "_.._a_b__HOME"
     assert host.safe_folder("...") == "Playlist"
 

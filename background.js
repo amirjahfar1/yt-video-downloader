@@ -253,7 +253,10 @@ const actions = {
 const SITE_MATCHES = chrome.runtime.getManifest().content_scripts.flatMap((script) => script.matches)
   .map((match) => match.replace("https://", "").replace("/*", ""));
 
+const chosenLinks = new Set(); // links the user picked with the right-click menu
+
 function fromKnownSite(videoId) {
+  if (chosenLinks.has(videoId)) return true;
   if (!String(videoId).startsWith("https://")) return true; // YouTube ID, checked by the helper
   const host = new URL(videoId).hostname;
   return SITE_MATCHES.some((site) => (site.startsWith("*.") ? `.${host}`.endsWith(site.slice(1)) : host === site));
@@ -269,6 +272,33 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     .then(() => action(message))
     .then((data) => respond({ ok: true, data }), (error) => respond({ ok: false, error: error.message }));
   return true;
+});
+
+// ---------- Right-click menu ----------
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "download", title: "Download video", contexts: ["page", "video", "link", "image"], documentUrlPatterns: ["https://*/*"],
+    });
+  });
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const target = { tabId: tab.id };
+  try {
+    await chrome.scripting.insertCSS({ target, files: ["content.css"] });
+    await chrome.scripting.executeScript({ target, files: ["common.js", "menu.js"] });
+    // On supported sites the page script knows which video was under the mouse.
+    const [{ result: found }] = await chrome.scripting.executeScript({ target, func: () => YTD.state.menuLink });
+    const direct = info.mediaType === "video" && info.srcUrl?.startsWith("https://") ? info.srcUrl : null;
+    const link = new URL(found || direct || info.linkUrl || info.frameUrl || info.pageUrl);
+    link.protocol = "https:";
+    chosenLinks.add(link.href);
+    await chrome.scripting.executeScript({ target, func: (href) => openYtdMenu(href), args: [link.href] });
+  } catch (error) {
+    console.warn("Right-click download failed:", error.message); // pages Chrome protects, such as its web store
+  }
 });
 
 chrome.runtime.onConnect.addListener((client) => {

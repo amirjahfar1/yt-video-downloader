@@ -78,12 +78,24 @@
   };
   SITES["twitter.com"] = SITES["x.com"];
 
-  const pinterest = (video) => firstLink(video.closest('[data-test-id="pin"], [data-grid-item]'), ({ pathname }) => {
+  // Pins in a grid link to themselves. Anything outside the grid is the pin the page is about.
+  const pinterest = (video) => firstLink(video.closest('[data-grid-item], [data-test-id="pinWrapper"]'), ({ pathname }) => {
     const id = pathname.match(/^\/pin\/(?:[^/]*--)?(\d+)/)?.[1];
     return id && `https://www.pinterest.com/pin/${id}/`;
   });
 
-  const linkFor = /(^|\.)pinterest\./.test(location.hostname) ? pinterest
+  // Video pins in a grid only get a <video> while they play, so also look for their video marks.
+  function pinterestPlayers() {
+    const pins = [...document.querySelectorAll('[data-test-id="pinrep-video"], [data-test-id="PinTypeIdentifier"]')]
+      .filter((mark) => mark.dataset.testId === "pinrep-video" || /\d:\d\d/.test(mark.textContent))
+      .map((mark) => mark.closest('[data-test-id="pinWrapper"], [data-grid-item]')).filter(Boolean);
+    const videos = [...document.querySelectorAll("video")].filter((video) => !pins.some((pin) => pin.contains(video)));
+    return new Set([...pins, ...videos]);
+  }
+
+  const onPinterest = /(^|\.)pinterest\./.test(location.hostname);
+  const players = onPinterest ? pinterestPlayers : () => document.querySelectorAll(PLAYERS);
+  const linkFor = onPinterest ? pinterest
     : SITES[Object.keys(SITES).find((site) => `.${location.hostname}`.endsWith(`.${site}`))];
   if (!linkFor) return;
 
@@ -141,7 +153,7 @@
     if (!document.body) return;
     if (!layer.isConnected) document.body.append(layer);
     const found = new Set();
-    for (const video of document.querySelectorAll(PLAYERS)) {
+    for (const video of players()) {
       const link = visibleBox(video) && linkFor(video);
       if (!link) continue;
       found.add(video);
@@ -210,6 +222,18 @@
     panel = null;
     if (entry) render(entry);
   }
+
+  // Right-click: remember the video under the mouse, and show Chrome's menu even where the
+  // site has its own one (Shift + right-click still opens that).
+  addEventListener("contextmenu", (event) => {
+    const { clientX: x, clientY: y } = event;
+    const video = [...players()].find((item) => {
+      const box = visibleBox(item);
+      return box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    });
+    state.menuLink = linkFor(video || event.target) || null;
+    if (video && !event.shiftKey) event.stopImmediatePropagation();
+  }, true);
 
   let queued = false;
   const placeSoon = () => {

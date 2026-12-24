@@ -14,6 +14,8 @@ A Google Chrome extension for Mac and Windows that adds a **Download** button to
 | Pinterest | Video pins |
 | LinkedIn, Dailymotion, Twitch, Bilibili, Bluesky | Videos and clips |
 
+**Right-click:** right-click any video, or a link to one, and choose **Download video**. Hold Shift to get the site's own menu instead.
+
 **Any other site:** click the extension's toolbar icon, paste the link to the video, and click **Get video**. This works on the many sites that [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
 
 The extension doesn't use your logins. Private posts, and sites that only show videos to signed-in users (such as Reddit and most of Vimeo), can't be downloaded.
@@ -101,6 +103,7 @@ Only download videos you have the right to: your own, Creative Commons, or with 
 | `common.js`, `content.css` | Shared interface: quality list, progress, messages |
 | `content.js` | YouTube: button, playlist and channel panel |
 | `social.js` | Other sites: button on each video |
+| `menu.js` | Panel for the right-click menu |
 | `background.js` | Download list and connection to the helper |
 | `popup.html`, `popup.js`, `popup.css` | Toolbar popup: paste a link, progress, stop, retry |
 | `native/host.py` | Helper that runs yt-dlp |

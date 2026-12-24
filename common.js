@@ -2,12 +2,14 @@
 // toasts, progress cards and the live connection to the background worker.
 // CSS prefix: ytd-dl-
 
-const YTD = (() => {
+// `var`, because the right-click menu may load this file into a page that already has it.
+var YTD = globalThis.YTD || (() => {
   const ACTIVE = ["queued", "preparing", "downloading", "processing"];
   const NAMES = { 2160: "4K", 1440: "2K", 1080: "Full HD", 720: "HD", 4320: "8K" };
 
   // Latest state from the background worker.
-  const state = { jobs: [], batches: [], downloaded: new Set() };
+  // menuLink: the video that was right-clicked, set by the site scripts.
+  const state = { jobs: [], batches: [], downloaded: new Set(), started: false, menuLink: null };
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -114,6 +116,24 @@ const YTD = (() => {
     }
   }
 
+  // YouTube links become a video ID, everything else is passed on as it is.
+  function parseLink(text) {
+    let url;
+    try {
+      url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    } catch {
+      throw new Error("This is not a valid link.");
+    }
+    url.protocol = "https:";
+    const host = url.hostname.replace(/^(www|m|music)\./, "");
+    if (host === "youtube.com" || host === "youtu.be") {
+      const id = host === "youtu.be" ? url.pathname.slice(1, 12) : url.searchParams.get("v") || url.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{11})/)?.[1];
+      if (!/^[\w-]{11}$/.test(id || "")) throw new Error("Open this page on YouTube to download a playlist or channel.");
+      return id;
+    }
+    return url.href;
+  }
+
   // ---------- Toast + progress cards ----------
 
   function toast(text) {
@@ -174,6 +194,7 @@ const YTD = (() => {
 
   // Keeps `state` up to date. onChange runs after every update, tick once a second.
   function start({ onChange, tick, isMine }) {
+    state.started = true;
     let port = null;
 
     function onMessage(message) {
@@ -210,5 +231,5 @@ const YTD = (() => {
     tick();
   }
 
-  return { ACTIVE, state, el, icon, formatTime, send, shield, countText, stop, statusText, qualityRows, load, toast, progress, start };
+  return { ACTIVE, state, el, icon, formatTime, send, shield, countText, stop, statusText, qualityRows, load, parseLink, toast, progress, start };
 })();

@@ -23,7 +23,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote, urlsplit
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 WINDOWS = os.name == "nt"
 MAX_PARALLEL = 2
 LOOKAHEAD = 4  # check this many queued videos ahead; more could get us blocked by YouTube
@@ -254,10 +254,13 @@ def best_audio(info):
 def best_videos(info):
     """{quality: the most suitable format for it}"""
     best = {}
+    # YouTube names the quality on only some formats; share the name with others of the same size.
+    named = {(f.get("width"), f.get("height")): quality_of(f) for f in info.get("formats", [])
+             if f.get("width") and re.match(r"\d{3,4}p", f.get("format_note") or "")}
     for order, f in enumerate(info.get("formats", [])):  # yt-dlp lists the best last
         if f.get("vcodec") == "none" or f.get("ext") == "mhtml" or f.get("has_drm"):
             continue
-        quality = quality_of(f)  # 0 when the site doesn't say
+        quality = named.get((f.get("width"), f.get("height"))) or quality_of(f)  # 0 when the site doesn't say
         score = ("watermark" not in (f.get("format_note") or "").lower(),
                  (f.get("dynamic_range") or "SDR") == "SDR", round(f.get("fps") or 0),
                  codec_rank(f), f.get("protocol") == "https", f.get("acodec") == "none",
