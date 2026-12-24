@@ -294,7 +294,7 @@ def lookahead(client):
 
 def sites(client):
     """Public posts on other sites. Each may disappear one day, so every result is listed."""
-    posts = {"Instagram": "https://www.instagram.com/reel/Chunk8-jurw/", "Pinterest": "https://www.pinterest.com/pin/664281013778109217/",
+    posts = {"Instagram": "https://www.instagram.com/reel/CDUMkliABpa/", "Pinterest": "https://www.pinterest.com/pin/664281013778109217/",
              "TikTok": "https://www.tiktok.com/@patroxofficial/video/6742501081818877190", "X": "https://x.com/CTVJLaidlaw/status/1600649710662213632",
              "Facebook": "https://www.facebook.com/video.php?v=274175099429670", "Bluesky": "https://bsky.app/profile/bsky.app/post/3l3vgf77uco2g",
              "LinkedIn": "https://www.linkedin.com/posts/the-mathworks_2_what-is-mathworks-cloud-center-activity-7151241570371948544-4Gu7",
@@ -308,7 +308,7 @@ def sites(client):
         path = os.path.join(client.home, "Downloads", site, done.get("file", ""))
         kinds = sorted(s["codec_type"] for s in streams(path)) if ok else done.get("error")
         print("  ", site, done.get("file"), kinds)
-        if not ok or "video" not in kinds:
+        if not ok or kinds != ["audio", "video"]:
             failed.append(site)
     assert not failed, failed
 
