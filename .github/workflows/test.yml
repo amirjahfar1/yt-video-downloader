@@ -1,5 +1,8 @@
 name: test
 on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -7,7 +10,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Tools (commands from the README)
         shell: pwsh
         run: |
@@ -23,15 +26,15 @@ jobs:
           $manifest = Get-Content -Raw $file | ConvertFrom-Json
           Get-Content $manifest.path
           "HOST_CMD=$($manifest.path)" >> $env:GITHUB_ENV
+          # The tests use the same tool folders the installer found.
+          $tools = (Get-Content $manifest.path | Select-String 'set "PATH=(.*);%PATH%"').Matches[0].Groups[1].Value
+          $tools -split ";" >> $env:GITHUB_PATH
       - name: Installed helper (run the way Chrome does)
         run: python tests/host_test.py errors
       - name: Unit
         run: python tests/host_test.py unit
       - name: Full download, merge, mp3, stop (local server)
-        shell: pwsh
-        run: |
-          $env:PATH = "$env:LOCALAPPDATA\Microsoft\WinGet\Links;" + [Environment]::GetEnvironmentVariable("PATH", "User") + ";$env:PATH"
-          python tests/host_test.py offline
+        run: python tests/host_test.py offline
       - name: Real YouTube (often blocked on GitHub servers)
         continue-on-error: true
         run: python tests/host_test.py video
@@ -39,7 +42,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: brew install yt-dlp ffmpeg
       - run: bash native/install.sh
       - run: for t in unit errors offline; do /usr/bin/python3 tests/host_test.py $t & done; for j in $(jobs -p); do wait $j || exit 1; done
