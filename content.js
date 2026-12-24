@@ -1,11 +1,11 @@
-// YouTube player ke upar Download button + quality / playlist panel.
-// CSS prefix: ytd-dl- (YouTube ke apne tags "ytd-" se shuru hote hain, classes nahi takrati)
+// Download button on top of the YouTube player, plus the quality / playlist panel.
+// CSS prefix: ytd-dl- (YouTube's own tags start with "ytd-", but the class names do not collide)
 
 (() => {
   const ACTIVE = ["queued", "preparing", "downloading", "processing"];
   const PLAYLIST_QUALITIES = [
-    [9999, "Sab se achi (4K tak)"], [1440, "1440p"], [1080, "1080p"], [720, "720p"],
-    [480, "480p"], [360, "360p"], ["mp3", "Sirf audio (MP3)"],
+    [9999, "Best available (up to 4K)"], [1440, "1440p"], [1080, "1080p"], [720, "720p"],
+    [480, "480p"], [360, "360p"], ["mp3", "Audio only (MP3)"],
   ];
   const NAMES = { 2160: "4K", 1440: "2K", 1080: "Full HD", 720: "HD", 4320: "8K" };
 
@@ -57,9 +57,9 @@
     try {
       reply = await chrome.runtime.sendMessage(message);
     } catch {
-      throw new Error("Extension update hui hai. Page ko refresh karein.");
+      throw new Error("The extension was updated. Please refresh the page.");
     }
-    if (!reply?.ok) throw new Error(reply?.error || "Kuch ghalat ho gaya.");
+    if (!reply?.ok) throw new Error(reply?.error || "Something went wrong.");
     return reply.data;
   }
 
@@ -73,7 +73,7 @@
     if (match) {
       try {
         channel = [decodeURIComponent(match[1]), ["shorts", "streams"].includes(match[2]) ? match[2] : "videos"];
-      } catch { /* toota hua URL */ }
+      } catch { /* malformed URL */ }
     }
     return { videoId, listId, channel, isShort: Boolean(short) };
   }
@@ -96,7 +96,7 @@
   button.append(icon(), buttonText);
   shield(button);
 
-  // Player ke andar click se video pause aur keys se seek na ho.
+  // Keep clicks from pausing the video and keys from seeking.
   function shield(node) {
     for (const type of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "wheel", "keydown", "keyup", "keypress", "contextmenu"]) {
       node.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
@@ -109,7 +109,7 @@
     const parent = player || ((listId || channel) && !videoId ? document.body : null);
     if (panel && String(panel.channel) !== String(channel)) closePanel();
     if (panel && (panel.videoId !== videoId || panel.listId !== listId)) {
-      // Playlist agli video par chali jaye to user ki lagayi hui ticks zaya na hon.
+      // Keep the user's selection when the playlist moves on to the next video.
       if (panel.view === showPlaylist && panel.listId === listId && videoId) panel.videoId = videoId;
       else closePanel();
     }
@@ -130,7 +130,7 @@
 
   const sourceOf = ({ listId, channel }) => listId || channel?.[0];
 
-  // Is playlist/channel ki chalti hui download (do dafa shuru ki ho to dono mila kar).
+  // The running download for this playlist/channel (combined if it was started twice).
   function runningBatch(source) {
     const running = source ? batches.filter((batch) => batch.active && batch.source === source) : [];
     if (!running.length) return null;
@@ -145,7 +145,7 @@
   async function stop(list) {
     try {
       await send({ type: "cancel", jobIds: list.map((job) => job.id) });
-      toast(list.length > 1 ? "Baqi downloads stop kar di gayin" : "Download stop kar diya");
+      toast(list.length > 1 ? "Remaining downloads stopped" : "Download stopped");
     } catch (error) {
       toast(error.message);
     }
@@ -160,7 +160,7 @@
     const text = job ? (hovering && !panel ? "Stop" : statusText(job))
       : batch ? batch.text
       : done ? (hovering || panel ? "Download again" : "Downloaded")
-      : videoId ? "Download" : channel ? "Channel videos download" : "Playlist download";
+      : videoId ? "Download" : channel ? "Download channel videos" : "Download playlist";
     if (buttonText.textContent !== text) buttonText.textContent = text;
     button.classList.toggle("ytd-dl-busy", Boolean(job));
     button.classList.toggle("ytd-dl-done", done);
@@ -168,12 +168,12 @@
 
   function statusText(job) {
     switch (job.status) {
-      case "queued": return "Queue me";
-      case "preparing": return "Tayyari...";
+      case "queued": return "Queued";
+      case "preparing": return "Preparing...";
       case "downloading": return `${Math.floor(job.percent || 0)}%`;
-      case "processing": return "File ban rahi hai...";
-      case "done": return "Mukammal";
-      case "canceled": return "Cancel";
+      case "processing": return "Finishing...";
+      case "done": return "Done";
+      case "canceled": return "Stopped";
       default: return "Error";
     }
   }
@@ -188,7 +188,7 @@
     const root = el("div", { class: "ytd-dl-panel" },
       el("div", { class: "ytd-dl-head" },
         el("strong", {}, "Download"),
-        el("button", { class: "ytd-dl-close", type: "button", title: "Band karein", ariaLabel: "Band karein", onclick: closePanel }, "×")),
+        el("button", { class: "ytd-dl-close", type: "button", title: "Close", ariaLabel: "Close", onclick: closePanel }, "×")),
       tabs, body, footer);
     shield(root);
     root.classList.toggle("ytd-dl-floating", button.classList.contains("ytd-dl-floating"));
@@ -197,8 +197,8 @@
     button.after(root);
 
     const views = [];
-    if (videoId) views.push(["Ye video", showVideo]);
-    if (listId) views.push(["Poori playlist", showPlaylist]);
+    if (videoId) views.push(["This video", showVideo]);
+    if (listId) views.push(["Full playlist", showPlaylist]);
     if (channel) views.push(["Channel", showChannel]);
     const show = (index) => {
       [...tabs.children].forEach((tab, i) => tab.classList.toggle("ytd-dl-active", i === index));
@@ -210,7 +210,7 @@
     if (views.length > 1) {
       tabs.append(...views.map(([name], i) => el("button", { type: "button", onclick: () => show(i) }, name)));
     }
-    // Playlist chal rahi ho to seedha us ki progress dikhao.
+    // If the playlist is downloading, go straight to its progress.
     show(listId && runningBatch(listId) ? views.length - 1 : 0);
     renderButton();
   }
@@ -222,7 +222,7 @@
     renderButton();
   }
 
-  // Lookup ke dauran tab badal jaye ya panel band ho to purana jawab ignore karo.
+  // Ignore a stale answer if the tab changed or the panel closed during the lookup.
   async function load(target, text, request, render) {
     const token = (target.token = Symbol());
     target.body.replaceChildren(el("div", { class: "ytd-dl-note ytd-dl-loading" }, text));
@@ -233,17 +233,17 @@
       if (panel !== target || target.token !== token) return;
       target.body.replaceChildren(
         el("div", { class: "ytd-dl-note ytd-dl-error" }, error.message),
-        el("button", { class: "ytd-dl-secondary", type: "button", onclick: () => load(target, text, request, render) }, "Dobara try karein"));
+        el("button", { class: "ytd-dl-secondary", type: "button", onclick: () => load(target, text, request, render) }, "Try again"));
     }
   }
 
   function showVideo(target) {
-    load(target, "Qualities dekh raha hoon...", () => send({ type: "formats", videoId: target.videoId }), (data) => {
+    load(target, "Checking available qualities...", () => send({ type: "formats", videoId: target.videoId }), (data) => {
       const rows = data.formats.map((format) => qualityRow(target, data,
         format.quality, `${format.quality}p${format.fps > 30 ? format.fps : ""}`,
         ["MP4", NAMES[format.quality]].filter(Boolean).join(" · "), format.size));
-      if (data.hasAudio) rows.push(qualityRow(target, data, "mp3", "MP3", "Sirf audio", data.audioSize));
-      target.body.replaceChildren(el("div", { class: "ytd-dl-label" }, "Quality chunein"), ...rows);
+      if (data.hasAudio) rows.push(qualityRow(target, data, "mp3", "MP3", "Audio only", data.audioSize));
+      target.body.replaceChildren(el("div", { class: "ytd-dl-label" }, "Choose quality"), ...rows);
     });
   }
 
@@ -255,7 +255,7 @@
   }
 
   function showPlaylist(target) {
-    showList(target, "Playlist ki videos dekh raha hoon...",
+    showList(target, "Loading playlist videos...",
       () => send({ type: "playlist", listId: target.listId, videoId: target.videoId }));
   }
 
@@ -264,10 +264,10 @@
       const [channel, tab] = target.channel;
       return send({ type: "channel", channel, tab, start });
     };
-    showList(target, "Channel ki videos dekh raha hoon...", () => fetchPage(1), fetchPage);
+    showList(target, "Loading channel videos...", () => fetchPage(1), fetchPage);
   }
 
-  // Playlist aur channel dono ki list. fetchPage sirf channel ke liye: wahan videos hisson me aati hain.
+  // List for both playlists and channels. fetchPage is only for channels, which load in pages.
   function showList(target, text, request, fetchPage) {
     load(target, text, request, (data) => {
       const isChannel = Boolean(fetchPage);
@@ -286,7 +286,7 @@
       } });
       const start = el("button", { class: "ytd-dl-primary", type: "button", onclick: () => {
         const quality = select.value === "mp3" ? "mp3" : Number(select.value);
-        // Channel me number nahi: nayi video aate hi sab ke number badal jate.
+        // No numbering for channels: every new upload would shift all the numbers.
         const items = videos.map((video, i) => ({
           videoId: video.id, title: video.title, quality, playlistTitle: data.title, source, index: isChannel ? 0 : i + 1,
         })).filter((_, i) => boxes[i].checked && !boxes[i].disabled);
@@ -297,7 +297,7 @@
         for (const video of more) {
           if (videos.some((item) => item.id === video.id)) continue;
           const done = downloaded.has(video.id);
-          // Playlist me sab ticked, siwaye downloaded ke (warna doosri copy banti). Channel me user khud chune.
+          // Playlists start fully ticked except downloaded videos (they would become second copies). On channels the user picks.
           const box = el("input", { type: "checkbox", checked: !isChannel && !done, onchange: update });
           videos.push(video);
           boxes.push(box);
@@ -313,7 +313,7 @@
         refresh();
       }
 
-      // Har progress update par: chalti video highlight + bar, baqi par queue/downloaded/fail.
+      // On every update: highlight and bar for running videos, queued/downloaded/failed for the rest.
       function refresh() {
         const latest = new Map(jobs.map((job) => [job.videoId, job]));
         let first = null;
@@ -326,10 +326,10 @@
           if (live !== row.live) {
             row.live = live;
             row.box.disabled = live;
-            // Ruki ya fail hui video ka tick wapas, taake ek click me dobara shuru ho sake.
+            // Re-tick stopped or failed videos so one click restarts them.
             row.box.checked = live || !saved;
           }
-          const text = live ? [job.label, statusText(job)].filter(Boolean).join(" · ") : saved ? "Downloaded" : failed ? "Fail" : "";
+          const text = live ? [job.label, statusText(job)].filter(Boolean).join(" · ") : saved ? "Downloaded" : failed ? "Failed" : "";
           if (row.tag.textContent !== text) row.tag.textContent = text;
           row.tag.hidden = !text;
           row.tag.title = failed ? job.error : "";
@@ -340,7 +340,7 @@
           row.fill.style.width = `${running ? job.percent || 0 : 0}%`;
           if (running) first ??= row.root;
         });
-        // List khud chalti video tak aaye, magar jab user us par mouse rakhe ho to nahi.
+        // Follow the running video, but not while the mouse is over the list.
         if (first && first !== followed && !target.body.matches(":hover")) {
           followed = first;
           target.body.scrollTop += first.getBoundingClientRect().top - target.body.getBoundingClientRect().top - 60;
@@ -370,15 +370,15 @@
         all.checked = count > 0 && count === free.length;
         all.indeterminate = count > 0 && count < free.length;
         start.hidden = !status.hidden && !count;
-        allText.textContent = `Sab chunein (${videos.length})`;
+        allText.textContent = `Select all (${videos.length})`;
         start.disabled = !count;
-        start.textContent = count ? `${count} ${count === 1 ? "video" : "videos"} download karein` : "Videos chunein";
+        start.textContent = count ? `Download ${count} ${count === 1 ? "video" : "videos"}` : "Select videos";
       }
 
       let next = data.next;
       const more = el("button", { class: "ytd-dl-secondary ytd-dl-more", type: "button", onclick: async () => {
         more.disabled = true;
-        more.textContent = "Aa rahi hain...";
+        more.textContent = "Loading...";
         try {
           const page = await fetchPage(next);
           next = page.next;
@@ -387,9 +387,9 @@
           toast(error.message);
         }
         more.disabled = false;
-        more.textContent = "Aur purani videos dikhayen";
+        more.textContent = "Show older videos";
         more.hidden = !next;
-      } }, "Aur purani videos dikhayen");
+      } }, "Show older videos");
       more.hidden = !next;
 
       target.refresh = refresh;
@@ -400,16 +400,16 @@
         el("label", { class: "ytd-dl-item ytd-dl-all" }, all, allText),
         list, more);
       target.footer.replaceChildren(status, start,
-        el("small", {}, `Sab ek folder me: Downloads/YouTube/${data.title}`),
-        el("small", {}, "Jis video me ye quality na ho wo us se neeche wali me aayegi, jaise 1080p na ho to 720p."));
+        el("small", {}, `Saved together in: Downloads/YouTube/${data.title}`),
+        el("small", {}, "If a video doesn't have this quality, the next lower one is used, e.g. 720p instead of 1080p."));
     });
   }
 
   async function download(target, items, folder) {
     try {
       await send({ type: "download", items });
-      if (panel === target && !folder) closePanel(); // playlist ka panel khula rahe: progress wahin dikhti hai
-      toast(folder ? `${items.length} ${items.length === 1 ? "video" : "videos"} queue me. Folder: Downloads/YouTube/${folder}` : "Download shuru ho gaya");
+      if (panel === target && !folder) closePanel(); // keep the playlist panel open: it shows the progress
+      toast(folder ? `${items.length} ${items.length === 1 ? "video" : "videos"} queued. Folder: Downloads/YouTube/${folder}` : "Download started");
     } catch (error) {
       toast(error.message);
     }
@@ -424,7 +424,7 @@
     setTimeout(() => node.remove(), 4500);
   }
 
-  // Playlist/channel ki ginti (2/20), har YouTube page par neeche kone me.
+  // Playlist/channel progress (2/20), in the bottom corner of every YouTube page.
   const progress = el("div", { class: "ytd-dl-progress", role: "status" });
   const shown = new Map(); // batchId -> {root, count, fill, detail, ended}
 
@@ -432,7 +432,7 @@
     for (const batch of batches) {
       let card = shown.get(batch.id);
       if (!card) {
-        if (!batch.active) continue; // purana mukammal group
+        if (!batch.active) continue; // group that finished earlier
         card = { count: el("b"), fill: el("i"), detail: el("small") };
         card.stop = el("button", { type: "button", onclick: () => {
           card.stop.disabled = true;
@@ -449,7 +449,7 @@
       card.stop.hidden = !batch.active;
       card.fill.style.width = `${batch.percent}%`;
       card.detail.textContent = batch.single || [
-        batch.active ? `${batch.active} baqi, khud download hoti rahengi` : batch.canceled ? `${batch.canceled} stop ki gayin` : "Mukammal", batch.failed ? `${batch.failed} fail` : "",
+        batch.active ? `${batch.active} left, downloading in the background` : batch.canceled ? `${batch.canceled} stopped` : "Done", batch.failed ? `${batch.failed} failed` : "",
       ].filter(Boolean).join(" · ");
       clearTimeout(card.ended);
       if (!batch.active) card.ended = setTimeout(() => removeBatch(batch.id), 10000);
@@ -458,11 +458,11 @@
     if (shown.size && !progress.isConnected) document.body?.append(progress);
   }
 
-  // Akeli video ka card bhi usi shakl me: count ki jagah %.
+  // Single videos use the same card, with a percentage instead of a count.
   function singles(list) {
     return list.filter((job) => !job.batchId && job.status !== "canceled").map((job) => ({
       id: job.id, name: job.title || "Video", active: ACTIVE.includes(job.status), percent: job.percent || 0,
-      single: [job.label, job.status === "downloading" ? "Download ho rahi hai" : job.status === "error" ? job.error : statusText(job)]
+      single: [job.label, job.status === "downloading" ? "Downloading" : job.status === "error" ? job.error : statusText(job)]
         .filter(Boolean).join(" · "),
     }));
   }
@@ -478,8 +478,8 @@
     for (const job of next) {
       const before = jobs.find((item) => item.id === job.id);
       if (!before || before.status === job.status || job.videoId !== videoId) continue;
-      if (job.status === "done") toast("Download mukammal: Downloads/YouTube folder dekhein");
-      if (job.status === "error") toast(`Download fail: ${job.error}`);
+      if (job.status === "done") toast("Download complete. See Downloads/YouTube");
+      if (job.status === "error") toast(`Download failed: ${job.error}`);
     }
     jobs = next;
     renderButton();
@@ -490,7 +490,7 @@
     try {
       port = chrome.runtime.connect({ name: "jobs" });
     } catch {
-      return clearInterval(timer); // extension reload ho chuki hai
+      return clearInterval(timer); // the extension was reloaded
     }
     port.onMessage.addListener((message) => {
       if (message.type === "jobs") {
@@ -505,8 +505,8 @@
     port.onDisconnect.addListener(() => { port = null; });
   }
 
-  // document_start par chalta hai: slow internet par video page load hone se pehle chalne lagti hai.
-  // YouTube single-page app hai: player kabhi der se banta hai, kabhi badal jata hai.
+  // Runs at document_start: on slow connections the video plays long before the page finishes loading.
+  // YouTube is a single-page app: the player can appear late or be replaced.
   const timer = setInterval(() => {
     placeButton();
     if (!port) connect();

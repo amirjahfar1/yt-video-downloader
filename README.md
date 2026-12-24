@@ -1,95 +1,92 @@
 # YT Video Downloader
 
-[English setup guide](README.en.md)
+A Google Chrome extension for Mac and Windows that adds a **Download** button to YouTube videos. Click it, choose a quality, and the video downloads. It can also download whole playlists and selected videos from a channel.
 
-Mac aur Windows par Google Chrome ke liye.
+## Features
 
-YouTube par chalti hui video ke upar **Download** button lagata hai. Button dabao, quality chuno, video download. Poori playlist ka option bhi hai.
+- Every available quality from 144p to 4K/8K with file sizes, or audio only as MP3.
+- **Playlists:** choose a quality, untick what you don't want, and download. Everything goes into one folder, in order.
+- **Channels:** open a channel's Videos, Shorts or Live tab, click **Download channel videos**, and pick videos. They load 200 at a time.
+- **Live progress:** a count such as `2/20 (5%)`, with the running videos highlighted. Two videos download at once while the next four are checked in the background.
+- **Default quality is 1080p** for playlists and channels. A video without 1080p downloads in the next lower quality, such as 720p.
+- **Stop** a single video or a whole playlist at any time.
+- **Resumes by itself** after a Chrome restart or extension reload. A video that was halfway starts again from the beginning. Videos you stopped stay stopped.
+- **Remembers downloads:** finished videos show **Downloaded**. Downloading again creates a new copy and never replaces the old file.
+- Works on Shorts too.
 
-## Kya karta hai
+Files are saved in `Downloads/YouTube`. Playlists and channels get their own folder inside it.
 
-- Video ki sab available qualities (144p se 4K/8K tak) file size ke sath, ya sirf MP3.
-- **Poori playlist**: quality chuno, jo videos nahi chahiye un ka tick hatao, download. Playlist page (`/playlist`) par bhi button aata hai.
-- **Channel**: channel page par "Channel videos download" button se videos chuno (Videos, Shorts ya Live, jo tab khula ho). Ek dafa me 200 aati hain, neeche "Aur purani videos dikhayen" hai.
-- Ek se zyada videos ki progress **2/20 (5%)** ki tarah button par, list me (chalti video highlight aur us ke neeche bar), page ke neeche kone me aur popup me nazar aati hai.
-- **Stop**: progress card par "Stop" (playlist ho to baqi sab ruk jati hain, jo aa chuki wo rehti hain), ya video ke upar wale button par hover karke "Stop". Popup me bhi hai.
-- Playlist ki videos khud download hoti hain, play karne ki zaroorat nahi. 2 ek sath chalti hain aur agli 4 ki quality pehle se background me check hoti rehti hai.
-- Playlist/channel me default quality 1080p hai. Jis video me 1080p na ho wo 720p me (wo bhi na ho to us se neeche) aati hai.
-- YouTube Shorts par bhi chalta hai.
-- Jo video download ho chuki ho us par **Downloaded** likha aata hai, hover par **Download again**. Dobara download purani file ko replace nahi karti, `(2)` wali nayi copy banti hai. Playlist me aisi videos ka tick pehle se band hota hai.
-- Toolbar icon par click: sab downloads ki progress, cancel, dobara try, aur file dikhane ka option.
-- Files yahan aati hain: `Downloads/YouTube/`, playlist ki apne naam ke folder me number ke sath, channel ki channel ke naam ke folder me.
+## Setup
 
-## Install
+You need Google Chrome and a few free tools. You only do this once.
 
-Google Chrome chahiye, aur neeche wale free tools. Sab kuch sirf ek dafa karna hai.
-
-**Pehle files lein:** is page par **Code → Download ZIP** dabayen, ZIP kholein, aur folder kisi pakki jagah rakhein (jaise Documents). Baad me folder delete ya move na karein, Chrome extension wahin se chalata hai.
+**Get the files first:** click **Code → Download ZIP** on this page, unzip it, and keep the folder somewhere permanent, such as Documents. Chrome runs the extension from that folder, so don't move or delete it later.
 
 ### Mac
 
-1. **Homebrew** agar nahi hai to [brew.sh](https://brew.sh) se install karein.
-2. Terminal kholein aur tools install karein:
+1. Install [Homebrew](https://brew.sh) if you don't have it.
+2. Open Terminal and install the tools:
    ```bash
    brew install yt-dlp ffmpeg
    ```
-3. Terminal me `bash ` likhein (aakhir me space), phir `native` folder ki `install.sh` file ko Terminal window par kheench kar chhor dein, aur Enter dabayen. "Helper register ho gaya" likha aana chahiye.
-4. Neeche **Chrome me lagayen** wale steps karein.
+3. In Terminal, type `bash` followed by a space, drag the `install.sh` file from the `native` folder into the window, and press Enter. You should see "Helper registered".
+4. Continue with **Load it in Chrome** below.
 
 ### Windows 10 / 11
 
-1. Start menu se **PowerShell** kholein aur ye do commands chalayen. Doosri ke sath ffmpeg aur deno khud aa jate hain:
+1. Open **PowerShell** from the Start menu and run these two commands. The second one also installs ffmpeg and deno.
    ```powershell
    winget install Python.Python.3.13
    ```
    ```powershell
    winget install yt-dlp.yt-dlp
    ```
-2. `native` folder me **install.bat** par double-click karein. Windows "protected your PC" kahe to **More info → Run anyway**. "Helper register ho gaya" likha aana chahiye. Koi tool kam ho to ye us ki command khud bata deta hai.
-3. Neeche **Chrome me lagayen** wale steps karein.
+2. Open the `native` folder and double-click **install.bat**. If Windows says it "protected your PC", choose **More info → Run anyway**. You should see "Helper registered". If a tool is missing, the installer tells you which command to run.
+3. Continue with **Load it in Chrome** below.
 
-### Chrome me lagayen (dono ke liye)
+### Load it in Chrome (Mac and Windows)
 
-1. `chrome://extensions` kholein aur upar right me **Developer mode** on karein.
-2. **Load unpacked** dabayen aur wo folder chunein jis me `manifest.json` hai.
-3. YouTube ke jo tabs pehle se khule hain unhein refresh karein.
-4. Koi video kholein: us ke upar left me **Download** button hoga.
+1. Open `chrome://extensions` and turn on **Developer mode** at the top right.
+2. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+3. Refresh any YouTube tabs that were already open.
+4. Open a video. The **Download** button is at the top left of the player.
 
-### Update karna
+### Updating
 
-Naya ZIP usi folder me replace karein, installer (`install.sh` ya `install.bat`) dobara chalayen, phir `chrome://extensions` me extension ka reload dabayen.
+Replace the files in the same folder with the new ZIP, run the installer (`install.sh` or `install.bat`) again, then click reload on the extension in `chrome://extensions`.
 
-### Hatana
+### Uninstalling
 
-`chrome://extensions` se extension Remove karein, phir helper ka folder delete karein:
+Remove the extension in `chrome://extensions`, then delete the helper folder:
+
 - Mac: `~/Library/Application Support/YT Video Downloader`
 - Windows: `%LOCALAPPDATA%\YT Video Downloader`
 
-## Helper kyun chahiye?
+## Why does it need a helper?
 
-YouTube HD video aur audio alag alag, badalte hue links se deta hai. Sirf extension se ye reliably download nahi hota. Is liye extension aap ke computer par ek chhote helper (`native/host.py`) se baat karti hai jo `yt-dlp` se download aur `ffmpeg` se video + audio jorta hai.
+YouTube serves HD video and audio as separate streams with links that keep changing, so an extension alone can't download them reliably. The extension talks to a small helper on your computer (`native/host.py`), which downloads with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and joins video and audio with ffmpeg.
 
-## Masla ho to
+## Troubleshooting
 
-- **Downloads achanak fail hone lagein** (YouTube aksar cheezen badalta hai), to yt-dlp update karein. Mac: `brew upgrade yt-dlp`. Windows: `winget upgrade yt-dlp.yt-dlp`.
-- **"Helper installed nahi hai"**: installer dobara chalayen, phir extension reload karein.
-- **`native/host.py` badla ho**: installer dobara chalana zaroori hai, kyun ke Chrome helper ki copy chalata hai, ye file nahi.
-- Private, members-only, age-restricted, DRM aur live videos download nahi hotin.
-- 1440p/4K files AV1 codec me hoti hain. Purane Mac ke QuickTime ya Windows ke player me na chalein to VLC use karo. 1080p tak aam tor par H.264 hoti hai jo har jagah chalti hai.
-- YouTube ka page reload ya tab band karne se downloads nahi rukti.
-- Extension reload ho ya Chrome band ho jaye to downloads rukti hain, magar dobara chalte hi baqi videos khud shuru ho jati hain. Jo video beech me thi wo shuru se aati hai. Stop ki hui videos khud nahi chaltin.
+- **Downloads suddenly fail:** YouTube changes often, so update yt-dlp. Mac: `brew upgrade yt-dlp`. Windows: `winget upgrade yt-dlp.yt-dlp`.
+- **"The helper is not installed":** run the installer again, then reload the extension.
+- **You edited `native/host.py`:** run the installer again. Chrome runs an installed copy, not this file.
+- **A 1440p/4K file won't play:** those files usually use the AV1 codec, which older players don't support. Try [VLC](https://www.videolan.org). Files up to 1080p are normally H.264, which plays almost everywhere.
+- Private, members-only, age-restricted, DRM-protected and live videos are not supported.
 
-Sirf wahi videos download karo jin ka tumhe haq hai (apni, Creative Commons, ya ijazat wali). YouTube ki terms aam tor par downloading ki ijazat nahi detin, aur Chrome Web Store aisi extensions qubool nahi karta, is liye ye personal use ke liye hai.
+## Please note
+
+Only download videos you have the right to: your own, Creative Commons, or with permission. YouTube's terms generally don't allow downloading, and the Chrome Web Store doesn't accept extensions like this one, so it is meant for personal use. This project is not affiliated with YouTube or Google.
 
 ## Files
 
-| File | Kaam |
+| File | Purpose |
 |---|---|
-| `content.js` / `content.css` | Player ke upar button aur quality/playlist panel |
-| `background.js` | Downloads ki list, helper se rabta |
-| `popup.*` | Toolbar popup: progress, cancel, retry |
-| `native/host.py` | Helper: yt-dlp chalata hai |
-| `native/install.sh` | Mac: helper ko Chrome me register karta hai |
-| `native/install.bat` / `install.ps1` | Windows: wahi kaam |
-| `tests/host_test.py` | Helper ke tests: `python3 tests/host_test.py` |
-| `generate-icons.py` | Icons banata hai (Pillow chahiye) |
+| `content.js`, `content.css` | Button on the player and the quality/playlist panel |
+| `background.js` | Download list and connection to the helper |
+| `popup.html`, `popup.js`, `popup.css` | Toolbar popup: progress, stop, retry |
+| `native/host.py` | Helper that runs yt-dlp |
+| `native/install.sh` | Registers the helper on Mac |
+| `native/install.bat`, `native/install.ps1` | Register the helper on Windows |
+| `tests/host_test.py` | Helper tests: `python3 tests/host_test.py` |
+| `generate-icons.py` | Generates the icons (needs Pillow) |

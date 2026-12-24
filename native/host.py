@@ -1,13 +1,13 @@
 #!/usr/bin/python3
-"""Chrome native messaging host: extension ki requests par yt-dlp chalata hai.
+"""Chrome native messaging host: runs yt-dlp on request from the extension.
 
-Protocol (dono taraf 4-byte length + JSON):
+Protocol (4-byte length + JSON in both directions):
   request : {reqId, type: ping|formats|playlist|download|cancel|reveal, ...}
   response: {reqId, ok, data | error}
   event   : {event: "job", jobId, status, ...}
 
-Extension se kabhi URL, path ya command-line args nahi liye jate, sirf IDs aur
-quality. Wo yahan validate hoti hain aur URL yahin banta hai.
+The extension never sends URLs, paths or command-line arguments, only IDs and a
+quality. They are validated here, and the URL is built here.
 """
 import json
 import os
@@ -26,12 +26,12 @@ from urllib.parse import quote
 VERSION = "1.4.0"
 WINDOWS = os.name == "nt"
 MAX_PARALLEL = 2
-LOOKAHEAD = 4  # queue ki itni agli videos ki quality pehle se check; zyada par YouTube block kar sakta hai
+LOOKAHEAD = 4  # check this many queued videos ahead; more could get us blocked by YouTube
 INFO_TTL = 3600
 DOWNLOAD_ROOT = os.path.expanduser("~/Downloads/YouTube")
-if WINDOWS:  # install.ps1 host.bat me tools ke folders PATH me daal deta hai
+if WINDOWS:  # install.ps1 puts the tool folders on PATH in host.bat
     SEARCH_PATH = os.environ.get("PATH", "")
-else:  # Mac par Chrome bohat chhota PATH deta hai, is liye apna set karte hain.
+else:  # On Mac, Chrome passes a very short PATH, so set our own.
     SEARCH_PATH = os.pathsep.join([
         "/opt/homebrew/bin", "/usr/local/bin", "/opt/homebrew/opt/ffmpeg-full/bin",
         "/opt/homebrew/opt/ffmpeg/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
@@ -39,15 +39,15 @@ INSTALL_HELP = {
     "yt-dlp": "winget install yt-dlp.yt-dlp" if WINDOWS else "brew install yt-dlp",
     "ffmpeg": "winget install yt-dlp.FFmpeg" if WINDOWS else "brew install ffmpeg"}
 UPDATE_HELP = "winget upgrade yt-dlp.yt-dlp" if WINDOWS else "brew upgrade yt-dlp"
-# Alag process group taake stop par ffmpeg bhi ruke; Windows par kaali console window na khule.
+# Own process group so stopping also stops ffmpeg; no console window on Windows.
 SPAWN = {"creationflags": 0x08000000} if WINDOWS else {"start_new_session": True}
-# Windows me poora path 260 characters se bara nahi ho sakta.
+# Windows limits a full path to 260 characters.
 MAX_TITLE, MAX_FOLDER = (80, 60) if WINDOWS else (140, 120)
 ENV = dict(os.environ, PATH=SEARCH_PATH, PYTHONIOENCODING="utf-8", LC_ALL="en_US.UTF-8")
 
 VIDEO_ID = re.compile(r"[\w-]{11}", re.ASCII)
 LIST_ID = re.compile(r"[\w-]{2,64}", re.ASCII)
-# @handle (Urdu/Arabic waghera bhi ho sakta hai) ya channel/UC..., c/naam, user/naam
+# @handle (may be non-Latin), or channel/UC..., c/name, user/name
 CHANNEL = re.compile(r"@[\w.\-\u00b7\u200c\u200d]{1,100}|(?:channel|c|user)/[\w.\-]{1,100}")
 CHANNEL_TABS = ("videos", "shorts", "streams")
 CHANNEL_PAGE = 200
@@ -55,36 +55,36 @@ JOB_ID = re.compile(r"[\w-]{1,64}", re.ASCII)
 
 
 class UserError(Exception):
-    """Aisa error jo seedha user ko dikhaya ja sakta hai."""
+    """An error that can be shown to the user as is."""
 
 
 def check(pattern, value, name):
     if not isinstance(value, str) or not pattern.fullmatch(value):
-        raise UserError("Galat %s." % name)
+        raise UserError("Invalid %s." % name)
     return value
 
 
 def tool(name):
     path = shutil.which(name, path=SEARCH_PATH)
     if not path:
-        raise UserError("%s installed nahi hai. Terminal me chalayen: %s" % (name, INSTALL_HELP.get(name, INSTALL_HELP["ffmpeg"])))
+        raise UserError("%s is not installed. Run this in a terminal: %s" % (name, INSTALL_HELP.get(name, INSTALL_HELP["ffmpeg"])))
     return path
 
 
 # ---------- yt-dlp ----------
 
 ERRORS = [
-    ("not a bot", "YouTube ne filhal is connection ko rok diya hai (bot check). Thori der baad try karein."),
-    ("confirm your age", "Ye video age-restricted hai, login ke baghair download nahi hoti."),
-    ("private video", "Ye video private hai."),
-    ("members-only", "Ye video sirf channel members ke liye hai."),
-    ("drm protected", "Ye video DRM protected hai, download nahi ho sakti."),
-    ("playlist does not exist", "Playlist nahi mili, ya private hai."),
-    ("does not have a", "Is channel ke is tab me videos nahi hain. Channel ka Videos, Shorts ya Live tab khol kar try karein."),
-    ("video unavailable", "Ye video available nahi hai."),
-    ("http error 403", "YouTube ne download rok diya (403). Terminal me ye chala kar dobara try karein: " + UPDATE_HELP),
-    ("no space left", "Disk me jagah nahi hai."),
-    ("failed to resolve", "Internet connection check karein."),
+    ("not a bot", "YouTube is blocking this connection for now (bot check). Try again later."),
+    ("confirm your age", "This video is age-restricted and can't be downloaded without signing in."),
+    ("private video", "This video is private."),
+    ("members-only", "This video is for channel members only."),
+    ("drm protected", "This video is DRM protected and can't be downloaded."),
+    ("playlist does not exist", "Playlist not found, or it is private."),
+    ("does not have a", "This channel tab has no videos. Open its Videos, Shorts or Live tab and try again."),
+    ("video unavailable", "This video is unavailable."),
+    ("http error 403", "YouTube refused the download (403). Run this in a terminal, then try again: " + UPDATE_HELP),
+    ("no space left", "The disk is full."),
+    ("failed to resolve", "Check your internet connection."),
 ]
 
 
@@ -94,7 +94,7 @@ def friendly(stderr):
         if needle in lowered:
             return text
     lines = [line for line in stderr.splitlines() if line.startswith("ERROR:")]
-    return (lines[-1][6:].strip() if lines else "yt-dlp fail ho gaya.")[:300]
+    return (lines[-1][6:].strip() if lines else "yt-dlp failed.")[:300]
 
 
 def kill(proc):
@@ -121,7 +121,7 @@ def ytdlp_json(args, timeout, on_start=None):
     except subprocess.TimeoutExpired:
         kill(proc)
         proc.communicate()
-        raise UserError("YouTube ne waqt par jawab nahi diya. Dobara try karein.")
+        raise UserError("YouTube took too long to respond. Please try again.")
     if proc.returncode != 0:
         raise UserError(friendly(err.decode("utf-8", "replace")))
     return json.loads(out)
@@ -133,7 +133,7 @@ _video_locks = {}
 
 
 def video_info(video_id, on_start=None):
-    # Ek video ka ek hi lookup: advance check chal raha ho to usi ka intezar karo.
+    # One lookup per video: if a look-ahead is running, wait for it.
     with _info_lock:
         video_lock = _video_locks.setdefault(video_id, threading.Lock())
     with video_lock:
@@ -147,7 +147,7 @@ def video_info(video_id, on_start=None):
 def fetch_info(video_id, on_start):
     info = ytdlp_json(["--no-playlist", "https://www.youtube.com/watch?v=" + video_id], 90, on_start)
     if info.get("is_live") or info.get("live_status") == "is_upcoming":
-        raise UserError("Live ya upcoming video download nahi hoti, stream khatam hone ke baad try karein.")
+        raise UserError("Live and upcoming videos can't be downloaded. Try again after the stream ends.")
     with _info_lock:
         if len(_info_cache) >= 20:
             _info_cache.pop(min(_info_cache, key=lambda key: _info_cache[key][0]))
@@ -167,7 +167,7 @@ def size_of(fmt, duration):
 
 
 def quality_of(fmt):
-    """YouTube wala label (1080 waghera). Shorts/ultra-wide me height label se alag hoti hai."""
+    """YouTube's own label (1080 etc.). For Shorts and ultra-wide videos the height differs from it."""
     match = re.match(r"(\d{3,4})p", fmt.get("format_note") or "")
     if match:
         return int(match.group(1))
@@ -176,7 +176,7 @@ def quality_of(fmt):
 
 
 def codec_rank(fmt):
-    # H.264 har player me chalta hai; us se upar (1440p+) AV1 ko VP9 par tarjeeh.
+    # H.264 plays everywhere; above it (1440p+) prefer AV1 over VP9.
     codec = fmt.get("vcodec") or ""
     return 3 if codec.startswith("avc1") else 2 if codec.startswith("av01") else 1
 
@@ -185,7 +185,7 @@ def best_audio(info):
     pool = [f for f in info.get("formats", []) if f.get("vcodec") == "none" and f.get("ext") != "mhtml"]
 
     def score(f):
-        return (f.get("language_preference") or -1,  # original zaban, dubbed nahi
+        return (f.get("language_preference") or -1,  # original language, not a dub
                 (f.get("acodec") or "").startswith("mp4a"),
                 "drc" not in f["format_id"],
                 (f.get("audio_channels") or 2) <= 2,
@@ -195,7 +195,7 @@ def best_audio(info):
 
 
 def best_videos(info):
-    """{quality: us quality ka sab se munasib format}"""
+    """{quality: the most suitable format for it}"""
     best = {}
     for f in info.get("formats", []):
         if f.get("vcodec") in (None, "none") or f.get("ext") == "mhtml" or f.get("has_drm"):
@@ -220,12 +220,12 @@ def pick(info, wanted, audio_only):
     audio, duration = best_audio(info), info.get("duration")
     if audio_only:
         if not audio:
-            raise UserError("Is video me alag audio nahi hai.")
+            raise UserError("This video has no separate audio.")
         return audio["format_id"], size_of(audio, duration), "MP3"
     videos = best_videos(info)
     if not videos:
-        raise UserError("Is video ka koi downloadable format nahi mila.")
-    # Maangi hui quality, warna us se neeche wali sab se achi, warna sab se choti.
+        raise UserError("No downloadable format was found for this video.")
+    # The requested quality, else the best one below it, else the smallest.
     quality = max([q for q in videos if q <= wanted], default=min(videos))
     video = videos[quality]
     selector, total = video["format_id"], size_of(video, duration)
@@ -247,26 +247,26 @@ def list_formats(video_id):
 
 
 def list_playlist(list_id, video_id):
-    if list_id.startswith("RD") and video_id:  # YouTube Mix khatam nahi hoti, is liye 50 tak
+    if list_id.startswith("RD") and video_id:  # a YouTube Mix never ends, so stop at 50
         args = ["-I", "1:50", "https://www.youtube.com/watch?v=%s&list=%s" % (video_id, list_id)]
     else:
         args = ["https://www.youtube.com/playlist?list=" + list_id]
     info = ytdlp_json(["--flat-playlist", "--yes-playlist"] + args, 180)
     videos = flat_videos(info)
     if not videos:
-        raise UserError("Is playlist me koi download hone wali video nahi mili.")
+        raise UserError("No downloadable videos were found in this playlist.")
     return {"listId": list_id, "title": info.get("title") or list_id, "videos": videos}
 
 
 def list_channel(channel, tab, start):
-    """Channel ki videos, nayi se purani, ek waqt me CHANNEL_PAGE."""
+    """Channel videos, newest first, CHANNEL_PAGE at a time."""
     if tab not in CHANNEL_TABS or type(start) is not int or not 1 <= start <= 100000:
-        raise UserError("Galat channel request.")
+        raise UserError("Invalid channel request.")
     url = "https://www.youtube.com/%s/%s" % (quote(channel, safe="@/"), tab)
     info = ytdlp_json(["--flat-playlist", "-I", "%d:%d" % (start, start + CHANNEL_PAGE - 1), url], 180)
     videos = flat_videos(info)
     if not videos and start == 1:
-        raise UserError("Is channel par koi download hone wali video nahi mili.")
+        raise UserError("No downloadable videos were found on this channel.")
     return {"title": info.get("channel") or info.get("uploader") or channel, "videos": videos,
             "next": start + CHANNEL_PAGE if len(info.get("entries") or []) >= CHANNEL_PAGE else None}
 
@@ -296,7 +296,7 @@ _move_lock = threading.Lock()
 
 
 def move_unique(source, folder):
-    """Pehle se maujood file kabhi replace nahi hoti: nayi copy "naam (2).mp4" banti hai."""
+    """Never replaces an existing file: a new copy becomes "name (2).mp4"."""
     stem, ext = os.path.splitext(os.path.basename(source))
     with _move_lock:
         os.makedirs(folder, exist_ok=True)
@@ -309,7 +309,7 @@ def move_unique(source, folder):
 
 
 def history(_msg):
-    """Folder me pehle se maujood videos ki IDs (file ke naam me [ID] hoti hai)."""
+    """IDs of videos already in the folder (file names contain [ID])."""
     ids = set()
     for _dir, _subdirs, names in os.walk(DOWNLOAD_ROOT):
         for name in names:
@@ -326,7 +326,7 @@ class Job:
         self.audio = msg.get("quality") == "mp3"
         self.quality = 0 if self.audio else msg.get("quality")
         if not self.audio and (type(self.quality) is not int or not 100 <= self.quality <= 9999):
-            raise UserError("Galat quality.")
+            raise UserError("Invalid quality.")
         self.folder = safe_folder(str(msg["playlistTitle"])) if msg.get("playlistTitle") else ""
         index = msg.get("index")
         self.index = index if type(index) is int and 0 < index < 100000 else 0
@@ -352,7 +352,7 @@ class Job:
         send(dict(extra, event="job", jobId=self.id, status=status))
 
     def prefetch(self):
-        """Baari aane se pehle quality check. Fail ho to download ke waqt dobara koshish hogi."""
+        """Check the quality before its turn. If this fails, the download tries again itself."""
         try:
             if self.canceled or self.started:
                 return
@@ -380,13 +380,13 @@ class Job:
             else:
                 finished_paths[self.id] = path
                 self.emit("done", percent=100, file=os.path.basename(path))
-        except Exception as error:  # job ka har error user ko dikhna chahiye
+        except Exception as error:  # every job error must reach the user
             if self.canceled:
                 self.emit("canceled")
             else:
                 self.emit("error", error=str(error) or type(error).__name__)
         finally:
-            if temp:  # sirf hamara apna banaya hua temp folder
+            if temp:  # only the temp folder we created
                 shutil.rmtree(temp, ignore_errors=True)
             jobs.pop(self.id, None)
 
@@ -397,7 +397,7 @@ class Job:
         with open(info_file, "w", encoding="utf-8") as handle:
             json.dump(info, handle)
 
-        # Pehle temp me mukammal karo, phir move: na adhoori file dikhe, na purani replace ho.
+        # Finish in temp, then move: no partial files, and nothing gets replaced.
         home = os.path.join(temp, "out")
         prefix = "%03d - " % self.index if self.index else ""
         args = [tool("yt-dlp"), "--ignore-config", "--no-warnings", "--encoding", "utf-8", "--load-info-json", info_file,
@@ -424,13 +424,13 @@ class Job:
             with open(err_path, encoding="utf-8", errors="replace") as handle:
                 raise UserError(friendly(handle.read()))
         if not self.canceled and not (path and os.path.exists(path)):
-            raise UserError("Download mukammal hua lekin file nahi mili.")
+            raise UserError("The download finished but the file is missing.")
         if self.canceled:
             return None
         return move_unique(path, os.path.join(DOWNLOAD_ROOT, self.folder))
 
     def follow(self, proc, total):
-        """yt-dlp ka output parh kar progress bhejo; final file ka path wapas karo."""
+        """Read yt-dlp's output, send progress, and return the final file path."""
         path, finished, last, processing = None, 0, 0.0, False
         for raw in proc.stdout:
             line = raw.decode("utf-8", "replace").strip()
@@ -443,7 +443,7 @@ class Job:
             elif line.startswith("PROG "):
                 status, done, speed = line.split()[1:4]
                 done = int(float(done)) if done != "NA" else 0
-                if status == "finished":  # video aur audio alag files hain: bytes jorte jao
+                if status == "finished":  # video and audio are separate files: add up the bytes
                     finished += done
                     done = 0
                 now = time.time()
@@ -507,13 +507,13 @@ def cancel(msg):
     job = jobs.get(msg.get("jobId"))
     if job:
         job.cancel()
-        if not job.proc:  # abhi queue me hai: UI ko foran batao
+        if not job.proc:  # still queued: tell the UI right away
             job.emit("canceled")
     return {}
 
 
 def reveal(msg):
-    # Path extension se nahi aata: sirf hamari apni download ki hui file, warna folder.
+    # The path never comes from the extension: only our own finished file, else the folder.
     path = finished_paths.get(msg.get("jobId"))
     os.makedirs(DOWNLOAD_ROOT, exist_ok=True)
     found = bool(path) and os.path.exists(path)
@@ -564,12 +564,12 @@ def main():
         msg = read_message()
         if msg is None:
             break
-        # Lambi lookups thread me; download/cancel tarteeb se, taake cancel pehle na pohnche.
+        # Slow lookups run in threads; download/cancel stay in order so a cancel can't arrive first.
         if msg.get("type") in ("formats", "playlist", "channel"):
             lookups.submit(handle, msg)
         else:
             handle(msg)
-    # Chrome band ho gaya: chalte hue downloads bhi band karo.
+    # Chrome closed: stop running downloads too.
     for job in list(jobs.values()):
         job.cancel()
     downloads.shutdown(wait=True)

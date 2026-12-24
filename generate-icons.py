@@ -1,4 +1,4 @@
-"""Icons banata hai. Requires: pip install Pillow"""
+"""Generates the icons. Requires: pip install Pillow"""
 import os
 from PIL import Image, ImageDraw
 

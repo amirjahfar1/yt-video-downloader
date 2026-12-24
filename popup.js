@@ -10,18 +10,18 @@ function showHelperError(message) {
 
 async function send(message) {
   const reply = await chrome.runtime.sendMessage(message);
-  if (!reply?.ok) showHelperError(reply?.error || "Kuch ghalat ho gaya.");
+  if (!reply?.ok) showHelperError(reply?.error || "Something went wrong.");
 }
 
 function statusText(job) {
   const speed = job.speed ? ` · ${(job.speed / 1048576).toFixed(1)} MB/s` : "";
   return {
-    queued: "Queue me",
-    preparing: "Tayyari...",
+    queued: "Queued",
+    preparing: "Preparing...",
     downloading: `${Math.floor(job.percent || 0)}%${speed}`,
-    processing: "File ban rahi hai...",
-    done: "Mukammal",
-    canceled: "Stop kar diya",
+    processing: "Finishing...",
+    done: "Done",
+    canceled: "Stopped",
     error: job.error,
   }[job.status];
 }
@@ -31,8 +31,8 @@ function render(job) {
   const [label, message] = active
     ? ["Stop", { type: "cancel", jobIds: [job.id] }]
     : job.status === "done"
-      ? ["Dikhayen", { type: "reveal", jobId: job.id }]
-      : ["Dobara", { type: "retry", jobId: job.id }];
+      ? ["Show", { type: "reveal", jobId: job.id }]
+      : ["Retry", { type: "retry", jobId: job.id }];
 
   const node = document.createElement("div");
   node.className = `job ${job.status}`;
@@ -70,7 +70,7 @@ function renderBatch(batch) {
   name.textContent = name.title = batch.name;
   node.querySelector("b").textContent = `${batch.done}/${batch.total} (${Math.floor(batch.percent)}%)`;
   node.querySelector("i").style.width = `${batch.percent}%`;
-  detail.textContent = [batch.active ? `${batch.active} baqi` : batch.canceled ? `${batch.canceled} stop ki gayin` : "Mukammal", batch.failed ? `${batch.failed} fail` : ""]
+  detail.textContent = [batch.active ? `${batch.active} left` : batch.canceled ? `${batch.canceled} stopped` : "Done", batch.failed ? `${batch.failed} failed` : ""]
     .filter(Boolean).join(" · ");
   if (batch.active) {
     const button = document.createElement("button");
@@ -89,7 +89,7 @@ function renderBatch(batch) {
 function renderAll() {
   const active = jobs.filter((job) => ACTIVE.includes(job.status));
   const done = jobs.filter((job) => job.status === "done").length;
-  // Chalti hui pehle, phir nayi se purani.
+  // Running first, then newest to oldest.
   const ordered = [...active, ...jobs.filter((job) => !ACTIVE.includes(job.status)).reverse()];
   const focused = document.activeElement?.dataset?.key;
   const scroll = $("list").scrollTop;
@@ -99,7 +99,7 @@ function renderAll() {
   if (focused) [...document.querySelectorAll("button")].find((b) => b.dataset.key === focused)?.focus();
   $("empty").hidden = jobs.length > 0;
   $("bulk").hidden = !jobs.length;
-  $("summary").textContent = `${active.length} baqi · ${done} mukammal`;
+  $("summary").textContent = `${active.length} left · ${done} done`;
   $("cancel-all").hidden = !active.length;
   $("clear").hidden = active.length === jobs.length;
 }
@@ -111,7 +111,7 @@ $("cancel-all").addEventListener("click", () =>
 
 chrome.runtime.connect({ name: "jobs" }).onMessage.addListener((message) => {
   if (message.type !== "jobs") return;
-  ({ jobs, batches = [] } = message); // update ke foran baad purana worker batches nahi bhejta
+  ({ jobs, batches = [] } = message); // right after an update, an old worker does not send batches
   renderAll();
 });
 send({ type: "ping" });

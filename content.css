@@ -1,4 +1,4 @@
-/* Tokens docs/DESIGN.md se. Class prefix: ytd-dl- */
+/* Class prefix: ytd-dl- */
 .ytd-dl-button, .ytd-dl-panel, .ytd-dl-toast {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   box-sizing: border-box;
@@ -31,12 +31,12 @@
 .ytd-dl-button svg, .ytd-dl-row svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .ytd-dl-button:focus-visible, .ytd-dl-panel button:focus-visible { outline: 2px solid #f1641e; outline-offset: 2px; }
 
-/* Player controls chhupen to button bhi chhup jaye, siwaye jab kaam chal raha ho. */
+/* Hide the button together with the player controls, except while busy. */
 .ytp-autohide > .ytd-dl-button:not(.ytd-dl-busy, .ytd-dl-open, :hover, :focus-visible) { opacity: 0; }
-/* Shorts: pause/volume buttons top-left par hain aur ytp-autohide hover par bhi nahi hatta. */
+/* Shorts: pause/volume sit at the top left, and ytp-autohide stays set even on hover. */
 #shorts-player > .ytd-dl-button { top: 76px; left: 16px; opacity: 1; }
 #shorts-player > .ytd-dl-panel { top: 118px; left: 16px; max-width: calc(100% - 32px); max-height: calc(100% - 134px); }
-/* Fullscreen me YouTube ka title oopar hota hai. */
+/* In fullscreen YouTube shows the title at the top. */
 .ytp-fullscreen > .ytd-dl-button { top: 76px; left: 24px; }
 .ytp-fullscreen > .ytd-dl-panel { top: 118px; left: 24px; max-height: calc(100% - 210px); }
 
@@ -126,7 +126,7 @@
 .ytd-dl-error { margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; background: #fdece3; color: #a33b1e; }
 @keyframes ytd-dl-pulse { to { opacity: 0.45; } }
 
-/* Watch page par right (left me player ke controls hain); jahan floating button/panel right me ho wahan left. */
+/* On the right on watch pages (player controls are on the left); on the left where the floating button is on the right. */
 .ytd-dl-progress { position: fixed; right: 24px; bottom: 24px; z-index: 2200; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 280px; }
 .ytd-dl-progress.ytd-dl-left { right: auto; left: 24px; }
 .ytd-dl-batch {

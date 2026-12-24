@@ -1,11 +1,11 @@
-// Service worker: content script / popup aur native helper ke darmiyan pul.
-// Downloads ki list yahan rehti hai, taake tab badalne se kuch na khoye.
+// Service worker: bridge between the content script / popup and the native helper.
+// The download list lives here so nothing is lost when tabs change.
 
 const HOST = "com.amirali.yt_downloader";
 const ACTIVE = new Set(["queued", "preparing", "downloading", "processing"]);
 const IDLE_CLOSE_MS = 5 * 60 * 1000;
 const MAX_FINISHED = 200;
-const MAX_RESTARTS = 3; // helper bar bar band ho to itni koshishon ke baad ruk jao
+const MAX_RESTARTS = 3; // give up after this many restarts if the helper keeps dying
 
 let native = null;
 let nextReq = 1;
@@ -14,10 +14,10 @@ let publishTimer = null;
 let restarts = 0;
 let savedState = "";
 const pending = new Map(); // reqId -> {resolve, reject}
-const clients = new Set(); // khuli hui popup/content ports
-const jobs = new Map(); // jobId -> job, purani se nayi tarteeb
+const clients = new Set(); // open popup/content ports
+const jobs = new Map(); // jobId -> job, oldest first
 
-const downloaded = new Set(); // jin videos ki download mukammal ho chuki (Chrome band hone par bhi yaad)
+const downloaded = new Set(); // finished videos, remembered across Chrome restarts
 
 const ready = Promise.all([
   chrome.storage.local.get("jobs"),
@@ -28,8 +28,8 @@ const ready = Promise.all([
   updateBadge();
 });
 
-// Extension reload ya Chrome restart: jo downloads baqi thin wo khud dobara shuru hon.
-// onStartup listener zaroori hai, warna Chrome khulne par worker uthta hi nahi.
+// After an extension reload or Chrome restart, unfinished downloads start again on their own.
+// The onStartup listener is needed, otherwise the worker never wakes when Chrome opens.
 chrome.runtime.onStartup.addListener(() => {});
 ready.then(resume);
 
@@ -39,7 +39,7 @@ async function resume() {
   for (const job of waiting) Object.assign(job, { status: "queued", percent: 0, speed: null });
   publish();
   while (!navigator.onLine) {
-    await chrome.runtime.getPlatformInfo(); // worker ko zinda rakhta hai
+    await chrome.runtime.getPlatformInfo(); // keeps the worker alive
     await new Promise((done) => setTimeout(done, 5000));
   }
   for (const job of waiting) if (job.status === "queued") submit(job);
@@ -68,11 +68,11 @@ function connect() {
   return port;
 }
 
-const NOT_INSTALLED = "Helper installed nahi hai. README ke mutabiq helper install karein.";
+const NOT_INSTALLED = "The helper is not installed. Please run the installer (see README).";
 
 function nativeError(message = "") {
   if (/not found|forbidden/i.test(message)) return NOT_INSTALLED;
-  return "Helper band ho gaya. Dobara try karein.";
+  return "The helper stopped. Please try again.";
 }
 
 function ask(type, payload = {}) {
@@ -88,7 +88,7 @@ function onNativeMessage(message) {
   if (message.event === "job") {
     const job = jobs.get(message.jobId);
     if (!job) return;
-    // Stop dabane ke baad raaste me aaya hua purana progress use dobara zinda na kare.
+    // Late progress messages must not revive a stopped job.
     if (job.status === "canceled" && message.status !== "done") return;
     const { event, jobId, title, ...changes } = message;
     Object.assign(job, changes);
@@ -108,7 +108,7 @@ function onNativeMessage(message) {
   scheduleIdleClose();
 }
 
-// Khula native port worker ko zinda rakhta hai; kaam na ho to band kar do.
+// An open native port keeps the worker alive; close it when idle.
 function scheduleIdleClose() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
@@ -135,14 +135,14 @@ function startJob(spec) {
 function submit(job) {
   const { videoId, quality, playlistTitle, index } = job;
   ask("download", { videoId, quality, playlistTitle, index, jobId: job.id }).catch((error) => {
-    // Helper band hua to resume() dekh lega; yahan sirf helper ka apna inkaar.
+    // If the helper died, resume() handles it; this is only for a refusal by the helper.
     if (!native || !ACTIVE.has(job.status)) return;
     Object.assign(job, { status: "error", error: error.message });
     publish();
   });
 }
 
-// Sirf status badalne par disk par likho, har % par nahi.
+// Write to disk only when a status changes, not on every percent.
 function save() {
   const list = [...jobs.values()];
   const state = list.map((job) => job.id + job.status).join();
@@ -160,12 +160,12 @@ function markDownloaded(ids) {
   for (const client of clients) client.postMessage({ type: "downloaded", ids: list });
 }
 
-// Install/update par: folder me pehle se maujood videos ko bhi pehchano.
+// On install/update, also recognise videos already in the folder.
 chrome.runtime.onInstalled.addListener(() => {
   ready.then(() => ask("history")).then(({ videoIds }) => markDownloaded(videoIds)).catch(() => {});
 });
 
-// Ek sath shuru ki hui videos ka group: "2/20" ka hisaab.
+// Videos started together form a group: this is the "2/20" count.
 function batchList() {
   const batches = new Map();
   for (const job of jobs.values()) {
@@ -185,7 +185,7 @@ function batchList() {
   return [...batches.values()];
 }
 
-// Mukammal jobs jo list se hat sakti hain; chalte hue group ki nahi, warna 2/20 ki ginti bigar jaye.
+// Finished jobs that may leave the list. Not those of a running group, or its 2/20 count would break.
 function removableJobs() {
   const running = new Set(activeJobs().map((job) => job.batchId).filter(Boolean));
   return [...jobs.values()].filter((job) => !ACTIVE.has(job.status) && !running.has(job.batchId));
@@ -214,7 +214,7 @@ function updateBadge() {
   chrome.action.setBadgeText({ text: count ? String(count) : "" });
 }
 
-// ---------- UI ki requests ----------
+// ---------- Requests from the UI ----------
 
 const actions = {
   ping: () => ask("ping"),
@@ -236,7 +236,7 @@ const actions = {
     publish();
   },
   cancel: async ({ jobIds }) => {
-    // Ulti tarteeb: pehle queue wali, warna chalti hui rukte hi agli shuru ho jati.
+    // Reverse order: queued jobs first, or stopping a running one would start the next.
     const ids = jobIds.filter((id) => ACTIVE.has(jobs.get(id)?.status)).reverse();
     for (const id of ids) jobs.get(id).status = "canceled";
     publish();

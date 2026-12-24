@@ -1,9 +1,9 @@
-"""Helper ka asal protocol test: Chrome ki tarah stdin/stdout par baat karta hai.
+"""Tests the helper over its real protocol: stdin/stdout, like Chrome does.
 
-Chalana: python3 tests/host_test.py [unit|errors|offline|video|mp3|playlist|channel|lookahead|cancel]
-unit, errors aur offline ko YouTube nahi chahiye. HOST_CMD se installed helper (host.bat) test hota hai.
-Network wale tests alag alag process me ek sath chal sakte hain.
-HOME temp folder hota hai, is liye asal Downloads me kuch nahi jata.
+Run: python3 tests/host_test.py [unit|errors|offline|video|mp3|playlist|channel|lookahead|cancel]
+unit, errors and offline do not need YouTube. HOST_CMD tests an installed helper (host.bat).
+The network tests can run in parallel as separate processes.
+HOME is a temp folder, so nothing is written to the real Downloads.
 """
 import importlib.util
 import http.server
@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST = os.path.join(ROOT, "native", "host.py")
 SHORT = "jNQXAC9IVRw"  # "Me at the zoo", 19 second
 LONG = "aqz-KE-bpKQ"   # Big Buck Bunny, Creative Commons
-MIX = "dQw4w9WgXcQ"    # is video ki YouTube Mix maujood hai
+MIX = "dQw4w9WgXcQ"    # this video has a YouTube Mix
 sys.dont_write_bytecode = True
 
 
@@ -30,7 +30,7 @@ class Client:
         self.home = home
         env = dict(os.environ, HOME=home, USERPROFILE=home)
         if os.name != "nt":
-            env["PATH"] = "/usr/bin:/bin"  # Chrome jaisa chhota PATH
+            env["PATH"] = "/usr/bin:/bin"  # a short PATH, like Chrome's
         command = [os.environ["HOST_CMD"]] if os.environ.get("HOST_CMD") else [sys.executable, HOST]
         self.proc = subprocess.Popen(command + ["chrome-extension://test/"], env=env,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -59,7 +59,7 @@ class Client:
                 for message in self.messages:
                     if match(message):
                         return message
-                assert time.time() < end, "timeout; aakhri messages: %s" % self.messages[-3:]
+                assert time.time() < end, "timeout; last messages: %s" % self.messages[-3:]
                 self.cond.wait(0.5)
 
     def ask(self, req_id, **message):
@@ -92,7 +92,7 @@ def load_host():
 
 
 def offline(_client):
-    """YouTube ke baghair poora download: local server se video + audio, merge, dobara copy, mp3, stop."""
+    """Full download without YouTube: video + audio from a local server, merge, second copy, mp3, stop."""
     host, sent = load_host(), []
     host.send = sent.append
     with tempfile.TemporaryDirectory() as temp:
@@ -185,10 +185,10 @@ def unit(_client):
         video("short", "", "avc1.6", 720, 1280), audio("dub", -1, abr=256), audio("orig", 10)]}
     assert host.pick(info, 1080, False) == ("a1080+orig", 110, "1080p")
     assert host.pick(info, 2160, False)[0] == "x2160+orig"
-    assert host.pick(info, 1440, False)[2] == "1080p", "neeche wali quality par aana chahiye"
-    assert host.pick(info, 720, False)[0] == "short+orig", "vertical video ka label choti side se"
+    assert host.pick(info, 1440, False)[2] == "1080p", "should fall back to the next lower quality"
+    assert host.pick(info, 720, False)[0] == "short+orig", "vertical videos are labelled by their short side"
     hd = {"duration": 10, "formats": [video("p720", "720p", "avc1", 1280, 720), video("p480", "480p", "avc1", 854, 480)]}
-    assert host.pick(hd, 1080, False)[::2] == ("p720", "720p"), "1080p na ho to 720p"
+    assert host.pick(hd, 1080, False)[::2] == ("p720", "720p"), "720p when there is no 1080p"
     assert host.pick(info, 144, False)[2] == "720p"
     assert host.pick(info, 0, True) == ("orig", 10, "MP3")
     assert host.safe_folder("../../a/b:$HOME") == "_.._a_b__HOME"
@@ -224,7 +224,7 @@ def video(client):
     client.send(reqId=3, type="download", jobId="again", videoId=SHORT, quality=top)
     again = client.finish("again")
     assert again["status"] == "done" and again["file"].endswith("] (2).mp4"), again
-    assert len(client.files()) == 2 and os.path.getmtime(path) == before, "purani file nahi badalni chahiye"
+    assert len(client.files()) == 2 and os.path.getmtime(path) == before, "the first file must not change"
     assert client.ask(4, type="history")["data"]["videoIds"] == [SHORT]
     print("  ", done["file"])
 
@@ -256,7 +256,7 @@ def channel(client):
 
 
 def lookahead(client):
-    """Playlist ki tarah kai jobs: sab khud chalen, aur baari se pehle quality check ho."""
+    """Several jobs, like a playlist: all run on their own, with qualities checked ahead."""
     ids = [v["id"] for v in client.ask(1, type="playlist", listId="PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")["data"]["videos"]]
     for n, vid in enumerate(ids[:5]):
         client.send(reqId=10 + n, type="download", jobId="p%d" % n, videoId=vid, quality=144, playlistTitle="L", index=n + 1)
@@ -269,11 +269,11 @@ def lookahead(client):
         assert "queued" not in order[order.index("preparing"):], states[n]
     assert set(checked) >= {3, 4}, states
     assert len(client.files()) == 5
-    print("   advance quality check:", checked)
+    print("   checked ahead:", checked)
 
 
 def cancel(client):
-    for n in range(3):  # 2 chalengi, teesri queue me rahegi
+    for n in range(3):  # two run, the third stays queued
         client.send(reqId=n, type="download", jobId="c%d" % n, videoId=LONG, quality=[2160, 1440, 1080][n])
     first = client.wait(lambda m: m.get("jobId") == "c0" and (m.get("percent") or 0) > 0)
     for n in range(3):
@@ -281,7 +281,7 @@ def cancel(client):
     for n in range(3):
         assert client.finish("c%d" % n)["status"] == "canceled"
     client.close()
-    assert client.files() == [], "cancel ke baad adhoori file nahi rehni chahiye: %s" % client.files()
+    assert client.files() == [], "no partial file may remain after a cancel: %s" % client.files()
     print("   cancel at %s%%" % first["percent"])
 
 
