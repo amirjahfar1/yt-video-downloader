@@ -78,19 +78,46 @@
   };
   SITES["twitter.com"] = SITES["x.com"];
 
-  // Pins in a grid link to themselves. Anything outside the grid is the pin the page is about.
-  const pinterest = (video) => firstLink(video.closest('[data-grid-item], [data-test-id="pinWrapper"]'), ({ pathname }) => {
+  const pinLink = ({ pathname }) => {
     const id = pathname.match(/^\/pin\/(?:[^/]*--)?(\d+)/)?.[1];
-    return id && `https://www.pinterest.com/pin/${id}/`;
-  });
+    return id ? `https://www.pinterest.com/pin/${id}/` : null;
+  };
+  const PIN = '[data-test-id="pinWrapper"], [data-grid-item]';
+
+  // Is this the pin that is open on its own page? That one can be part of the grid too, but its
+  // card is much wider than the video (it also holds the description) or has no link to itself.
+  function isOpenPin(player) {
+    if (!pinLink(location)) return false;
+    const card = player.closest(PIN);
+    return !card || !linksIn(card).some((link) => pinLink(pathOf(link)))
+      || card.getBoundingClientRect().width > player.getBoundingClientRect().width * 1.4;
+  }
+
+  // Pins in a grid link to themselves; the open pin is the page address.
+  const pinterest = (player) => (isOpenPin(player) ? pinLink(location) : firstLink(player.closest(PIN), pinLink));
+
+  // When a video ends, Pinterest may take the player away and leave "Watch again" with the time
+  // ("0:09 / 0:09"). Find the box around that time.
+  function endedPlayer() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!/^\s*\/?\s*\d+:\d\d\s*$|\d:\d\d\s*\/\s*\d+:\d\d/.test(walker.currentNode.data)) continue;
+      let box = walker.currentNode.parentElement;
+      if (box.closest('[data-test-id="PinTypeIdentifier"]')) continue;
+      while (box && box !== document.body && box.getBoundingClientRect().height < 240) box = box.parentElement;
+      if (box && box !== document.body && /\d:\d\d\s*\/\s*\d+:\d\d/.test(box.textContent)) return box;
+    }
+    return null;
+  }
 
   // Video pins in a grid only get a <video> while they play, so also look for their video marks.
   function pinterestPlayers() {
     const pins = [...document.querySelectorAll('[data-test-id="pinrep-video"], [data-test-id="PinTypeIdentifier"]')]
       .filter((mark) => mark.dataset.testId === "pinrep-video" || /\d:\d\d/.test(mark.textContent))
-      .map((mark) => mark.closest('[data-test-id="pinWrapper"], [data-grid-item]')).filter(Boolean);
+      .map((mark) => mark.closest(PIN)).filter((pin) => pin && linksIn(pin).some((link) => pinLink(pathOf(link))));
     const videos = [...document.querySelectorAll("video")].filter((video) => !pins.some((pin) => pin.contains(video)));
-    return new Set([...pins, ...videos]);
+    if (pinLink(location) && !videos.some((video) => visibleBox(video) && isOpenPin(video))) videos.push(endedPlayer());
+    return new Set([...pins, ...videos].filter(Boolean));
   }
 
   const onPinterest = /(^|\.)pinterest\./.test(location.hostname);
@@ -177,7 +204,8 @@
   function place() {
     for (const [video, { root }] of buttons) {
       const box = video.getBoundingClientRect();
-      root.style.transform = `translate(${Math.max(box.left, 0) + 12}px, ${Math.max(box.top, 0) + 12}px)`;
+      const left = onPinterest && isOpenPin(video) ? 72 : 12; // leave room for Pinterest's back arrow
+      root.style.transform = `translate(${Math.max(box.left, 0) + left}px, ${Math.max(box.top, 0) + 12}px)`;
     }
     if (!panel) return;
     const box = panel.entry.root.getBoundingClientRect();
