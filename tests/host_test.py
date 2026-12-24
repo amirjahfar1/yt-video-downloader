@@ -210,7 +210,9 @@ def errors(client):
 def video(client):
     reply = client.ask(20, type="formats", videoId="aaaaaaaaaaa")
     assert not reply["ok"] and "available" in reply["error"], reply
-    data = client.ask(1, type="formats", videoId=SHORT)["data"]
+    reply = client.ask(1, type="formats", videoId=SHORT)
+    assert reply["ok"], reply["error"]
+    data = reply["data"]
     assert data["formats"] and data["hasAudio"], data
     top = data["formats"][0]["quality"]
     client.send(reqId=2, type="download", jobId="v", videoId=SHORT, quality=top)
