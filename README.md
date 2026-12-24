@@ -90,3 +90,7 @@ Only download videos you have the right to: your own, Creative Commons, or with 
 | `native/install.bat`, `native/install.ps1` | Register the helper on Windows |
 | `tests/host_test.py` | Helper tests: `python3 tests/host_test.py` |
 | `generate-icons.py` | Generates the icons (needs Pillow) |
+
+## License
+
+[MIT](LICENSE)
