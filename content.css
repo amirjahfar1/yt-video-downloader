@@ -1,0 +1,150 @@
+/* Tokens docs/DESIGN.md se. Class prefix: ytd-dl- */
+.ytd-dl-button, .ytd-dl-panel, .ytd-dl-toast {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  box-sizing: border-box;
+}
+.ytd-dl-button {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2100;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px 7px 10px;
+  border: none;
+  border-radius: 999px;
+  background: #f1641e;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  cursor: pointer;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+  transition: background 0.12s ease, opacity 0.12s ease;
+}
+.ytd-dl-button.ytd-dl-busy:not(.ytd-dl-open):hover { background: #a33b1e; }
+.ytd-dl-button.ytd-dl-done { background: #1e7d4a; }
+.ytd-dl-button:hover, .ytd-dl-button.ytd-dl-done.ytd-dl-open { background: #d6551a; }
+.ytd-dl-button.ytd-dl-done:hover { background: #d6551a; }
+.ytd-dl-tag { flex: none; padding: 1px 7px; border-radius: 999px; background: #e8f5ee; color: #1e7d4a; font-size: 11px; font-style: normal; font-weight: 700; }
+.ytd-dl-button svg, .ytd-dl-row svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.ytd-dl-button:focus-visible, .ytd-dl-panel button:focus-visible { outline: 2px solid #f1641e; outline-offset: 2px; }
+
+/* Player controls chhupen to button bhi chhup jaye, siwaye jab kaam chal raha ho. */
+.ytp-autohide > .ytd-dl-button:not(.ytd-dl-busy, .ytd-dl-open, :hover, :focus-visible) { opacity: 0; }
+/* Shorts: pause/volume buttons top-left par hain aur ytp-autohide hover par bhi nahi hatta. */
+#shorts-player > .ytd-dl-button { top: 76px; left: 16px; opacity: 1; }
+#shorts-player > .ytd-dl-panel { top: 118px; left: 16px; max-width: calc(100% - 32px); max-height: calc(100% - 134px); }
+/* Fullscreen me YouTube ka title oopar hota hai. */
+.ytp-fullscreen > .ytd-dl-button { top: 76px; left: 24px; }
+.ytp-fullscreen > .ytd-dl-panel { top: 118px; left: 24px; max-height: calc(100% - 210px); }
+
+.ytd-dl-panel {
+  position: absolute;
+  top: 54px;
+  left: 12px;
+  z-index: 2101;
+  display: flex;
+  flex-direction: column;
+  width: 330px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 114px);
+  border: 1px solid #eee0d5;
+  border-radius: 16px;
+  background: #fffaf5;
+  color: #222;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  text-shadow: none;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  cursor: default;
+}
+.ytd-dl-panel * { box-sizing: border-box; font-family: inherit; }
+.ytd-dl-panel button { cursor: pointer; }
+.ytd-dl-floating.ytd-dl-button { position: fixed; top: auto; left: auto; right: 24px; bottom: 24px; }
+.ytd-dl-floating.ytd-dl-panel { position: fixed; top: auto; left: auto; right: 24px; bottom: 70px; max-height: min(560px, calc(100vh - 150px)); }
+
+.ytd-dl-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 16px; font-size: 16px; }
+.ytd-dl-close { width: 28px; height: 28px; border: none; border-radius: 8px; background: none; color: #6b5c4c; font-size: 20px; line-height: 1; }
+.ytd-dl-close:hover { background: #fdf3ea; }
+.ytd-dl-tabs { display: flex; gap: 6px; padding: 0 16px 8px; flex: none; }
+.ytd-dl-tabs:empty { display: none; }
+.ytd-dl-tabs button { padding: 5px 12px; border: 1.5px solid #e0d4c5; border-radius: 999px; background: #fff; color: #555; font-size: 12.5px; font-weight: 600; }
+.ytd-dl-tabs button.ytd-dl-active { border-color: #f1641e; background: #f1641e; color: #fff; }
+
+.ytd-dl-body { padding: 2px 16px 14px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.ytd-dl-label { margin: 2px 0 6px; color: #7a6f63; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.ytd-dl-title { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.ytd-dl-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 8px 10px 8px 12px;
+  border: 1px solid #eee0d5; border-radius: 12px; background: #fff; color: #222; font-size: 13px; text-align: left;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.ytd-dl-row:hover { border-color: #f1641e; background: #faf6f0; }
+.ytd-dl-row b { min-width: 62px; font-weight: 700; }
+.ytd-dl-row span { flex: 1; color: #6b5c4c; font-size: 12.5px; }
+.ytd-dl-row em, .ytd-dl-item em { color: #7a6f63; font-size: 12.5px; font-style: normal; font-variant-numeric: tabular-nums; }
+.ytd-dl-row svg { color: #f1641e; }
+
+.ytd-dl-field { display: block; margin-bottom: 8px; }
+.ytd-dl-field select { width: 100%; padding: 8px 12px; border: 1.5px solid #e0d4c5; border-radius: 8px; background: #fff; color: #222; font-size: 13px; }
+.ytd-dl-field select:focus { outline: none; border-color: #f1641e; }
+.ytd-dl-item { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #f2ece3; cursor: pointer; }
+.ytd-dl-item input { width: 15px; height: 15px; margin: 0; accent-color: #f1641e; flex: none; }
+.ytd-dl-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytd-dl-all { font-weight: 700; }
+.ytd-dl-item { flex-wrap: wrap; }
+.ytd-dl-item .ytd-dl-bar { flex-basis: 100%; margin: 0; }
+.ytd-dl-item.ytd-dl-now { margin: 4px -8px; padding: 8px 10px 10px; border: 1.5px solid #f1641e; border-radius: 12px; background: #fdf3ea; font-weight: 700; }
+.ytd-dl-tag.ytd-dl-wait { background: #fdf6ee; color: #d6551a; font-variant-numeric: tabular-nums; }
+.ytd-dl-now .ytd-dl-tag.ytd-dl-wait { background: #f1641e; color: #fff; }
+.ytd-dl-tag.ytd-dl-fail { background: #fdece3; color: #a33b1e; }
+.ytd-dl-status { display: flex; gap: 8px; }
+.ytd-dl-status + .ytd-dl-primary { margin-top: 8px; }
+.ytd-dl-count { position: relative; flex: 1; padding: 9px 14px; border: 1.5px solid #f1641e; border-radius: 6px; background: #fff; overflow: hidden; text-align: center; }
+.ytd-dl-count i { position: absolute; inset: 0 auto 0 0; background: #f1641e; opacity: 0.25; transition: width 0.2s ease; }
+.ytd-dl-count b { position: relative; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ytd-dl-stop { padding: 9px 16px; border: none; border-radius: 6px; background: #f4e9e0; color: #a33b1e; font-size: 13px; font-weight: 600; }
+.ytd-dl-stop:hover { background: #fdece3; }
+.ytd-dl-stop:disabled { opacity: 0.45; }
+.ytd-dl-more { margin-top: 10px; }
+.ytd-dl-panel [hidden] { display: none; }
+
+.ytd-dl-footer { padding: 10px 16px 12px; border-top: 1px solid #eee0d5; flex: none; }
+.ytd-dl-footer:empty { display: none; }
+.ytd-dl-footer small { display: block; margin-top: 6px; color: #6b5c4c; font-size: 11px; line-height: 1.4; }
+.ytd-dl-primary, .ytd-dl-secondary { width: 100%; padding: 9px 14px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; }
+.ytd-dl-primary { background: #f1641e; color: #fff; }
+.ytd-dl-primary:hover { background: #d6551a; }
+.ytd-dl-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.ytd-dl-secondary { border: 1.5px solid #e0d4c5; background: #fff; color: #555; }
+.ytd-dl-note { padding: 14px 0; color: #6b5c4c; }
+.ytd-dl-loading { animation: ytd-dl-pulse 1.2s ease infinite alternate; }
+.ytd-dl-error { margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; background: #fdece3; color: #a33b1e; }
+@keyframes ytd-dl-pulse { to { opacity: 0.45; } }
+
+/* Watch page par right (left me player ke controls hain); jahan floating button/panel right me ho wahan left. */
+.ytd-dl-progress { position: fixed; right: 24px; bottom: 24px; z-index: 2200; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 280px; }
+.ytd-dl-progress.ytd-dl-left { right: auto; left: 24px; }
+.ytd-dl-batch {
+  padding: 10px 14px; border: 1px solid #eee0d5; border-radius: 12px; background: #fffaf5; color: #222;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; line-height: 1.5;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+.ytd-dl-batch > div:last-child { display: flex; align-items: center; gap: 10px; }
+.ytd-dl-batch small { flex: 1; min-width: 0; }
+.ytd-dl-batch button { padding: 4px 12px; border: none; border-radius: 6px; background: #f4e9e0; color: #a33b1e; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ytd-dl-batch button:hover { background: #fdece3; }
+.ytd-dl-batch button:disabled { opacity: 0.45; }
+.ytd-dl-batch [hidden] { display: none; }
+.ytd-dl-batch > div:first-child { display: flex; gap: 10px; font-weight: 600; }
+.ytd-dl-batch span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ytd-dl-batch b { color: #f1641e; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ytd-dl-batch small { color: #6b5c4c; font-size: 12px; }
+.ytd-dl-bar { height: 4px; margin: 6px 0 4px; border-radius: 999px; background: #f2ece3; overflow: hidden; }
+.ytd-dl-bar i { display: block; height: 100%; background: #f1641e; transition: width 0.2s ease; }
+
+.ytd-dl-toast { position: fixed; right: 24px; top: 76px; z-index: 999999; max-width: 360px; padding: 12px 16px; border-radius: 12px; background: #222; color: #fff; font-size: 13px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }

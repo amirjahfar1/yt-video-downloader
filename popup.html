@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+  <meta charset="utf-8">
+  <title>YT Video Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Downloads</h1>
+    <button id="folder" class="btn">Folder kholein</button>
+  </header>
+  <p id="helper" class="notice" hidden></p>
+  <div id="bulk" class="bulk" hidden>
+    <span id="summary"></span>
+    <button id="cancel-all" class="link">Sab stop</button>
+    <button id="clear" class="link">List saaf karein</button>
+  </div>
+  <section id="batches"></section>
+  <main id="list"></main>
+  <p id="empty" class="hint">Abhi koi download nahi. YouTube par koi video kholein aur video ke upar wala <b>Download</b> button dabayen.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

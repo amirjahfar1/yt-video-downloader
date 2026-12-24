@@ -1,0 +1,46 @@
+:root {
+  --color-primary: #f1641e;
+  --color-bg-page: #fffaf5;
+  --color-bg-surface: #ffffff;
+  --color-bg-hover: #faf6f0;
+  --color-border: #eee0d5;
+  --color-border-input: #e0d4c5;
+  --color-border-divider: #f2ece3;
+  --color-text-primary: #222222;
+  --color-text-secondary: #555555;
+  --color-text-muted: #6b5c4c;
+  --color-success-dark: #1e7d4a;
+  --color-danger: #a33b1e;
+  --color-danger-bg: #fdece3;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  width: 360px; margin: 0; padding: 14px 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 13px; line-height: 1.5; color: var(--color-text-primary); background: var(--color-bg-page);
+}
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+h1 { margin: 0; font-size: 16px; font-weight: 700; }
+button { font: inherit; cursor: pointer; }
+.btn { padding: 6px 12px; border: 1.5px solid var(--color-border-input); border-radius: 6px; background: #fff; color: var(--color-text-secondary); font-weight: 600; }
+.btn:hover { background: var(--color-bg-hover); }
+.link { padding: 0; border: none; background: none; color: var(--color-primary); font-weight: 600; }
+.bulk { display: flex; gap: 12px; margin-bottom: 8px; color: var(--color-text-muted); }
+.bulk span { flex: 1; }
+.hint { color: var(--color-text-muted); }
+.notice { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--color-danger-bg); color: var(--color-danger); }
+main { max-height: 400px; overflow-y: auto; }
+.job { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg-surface); }
+.batch { margin-bottom: 10px; padding: 10px 12px; border: 1.5px solid var(--color-primary); border-radius: 12px; background: var(--color-bg-surface); }
+.batch .job-title { display: flex; gap: 10px; }
+.batch .job-title span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.batch .job-title b { color: var(--color-primary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.job-title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.job-line { display: flex; gap: 10px; color: var(--color-text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.job-line span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.job-line button { flex: none; align-self: flex-start; }
+.done span { color: var(--color-success-dark); }
+.error span { color: var(--color-danger); }
+.bar { height: 4px; margin: 6px 0; border-radius: 999px; background: var(--color-border-divider); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--color-primary); transition: width 0.2s ease; }
