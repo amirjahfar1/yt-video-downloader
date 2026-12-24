@@ -26,6 +26,10 @@ button { font: inherit; cursor: pointer; }
 .btn { padding: 6px 12px; border: 1.5px solid var(--color-border-input); border-radius: 6px; background: #fff; color: var(--color-text-secondary); font-weight: 600; }
 .btn:hover { background: var(--color-bg-hover); }
 .link { padding: 0; border: none; background: none; color: var(--color-primary); font-weight: 600; }
+#link-form { display: flex; gap: 8px; margin-bottom: 10px; }
+#link { flex: 1; min-width: 0; padding: 7px 10px; border: 1.5px solid var(--color-border-input); border-radius: 8px; background: #fff; color: var(--color-text-primary); font: inherit; }
+#link:focus { outline: none; border-color: var(--color-primary); }
+#found:not(:empty) { max-height: 300px; margin-bottom: 12px; overflow-y: auto; }
 .bulk { display: flex; gap: 12px; margin-bottom: 8px; color: var(--color-text-muted); }
 .bulk span { flex: 1; }
 .hint { color: var(--color-text-muted); }

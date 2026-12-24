@@ -1,67 +1,16 @@
 // Download button on top of the YouTube player, plus the quality / playlist panel.
 // CSS prefix: ytd-dl- (YouTube's own tags start with "ytd-", but the class names do not collide)
+// Loaded after common.js.
 
 (() => {
-  const ACTIVE = ["queued", "preparing", "downloading", "processing"];
   const PLAYLIST_QUALITIES = [
     [9999, "Best available (up to 4K)"], [1440, "1440p"], [1080, "1080p"], [720, "720p"],
     [480, "480p"], [360, "360p"], ["mp3", "Audio only (MP3)"],
   ];
-  const NAMES = { 2160: "4K", 1440: "2K", 1080: "Full HD", 720: "HD", 4320: "8K" };
 
-  let jobs = [];
-  let batches = [];
-  let downloaded = new Set();
+  const { ACTIVE, state, el, icon, formatTime, send, shield, countText, stop, statusText, qualityRows, load, toast, progress } = YTD;
   let hovering = false;
   let panel = null; // {root, body, footer, videoId, listId}
-  let port = null;
-
-  // ---------- Helpers ----------
-
-  function el(tag, props = {}, ...children) {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(props)) {
-      if (key === "class") node.className = value;
-      else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
-      else node[key] = value;
-    }
-    node.append(...children.filter((child) => child != null));
-    return node;
-  }
-
-  function icon() {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", "M11 4h2v8h3.5L12 16.5 7.5 12H11zM5 18h14v2H5z");
-    svg.append(path);
-    return svg;
-  }
-
-  function formatSize(bytes) {
-    if (!bytes) return "";
-    const mb = bytes / 1048576;
-    return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-  }
-
-  function formatTime(seconds) {
-    if (!seconds) return "";
-    const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds % 60)];
-    if (!parts[0]) parts.shift();
-    return parts.map((part, i) => (i ? String(part).padStart(2, "0") : part)).join(":");
-  }
-
-  async function send(message) {
-    let reply;
-    try {
-      reply = await chrome.runtime.sendMessage(message);
-    } catch {
-      throw new Error("The extension was updated. Please refresh the page.");
-    }
-    if (!reply?.ok) throw new Error(reply?.error || "Something went wrong.");
-    return reply.data;
-  }
 
   function pageInfo() {
     const url = new URL(location.href);
@@ -96,13 +45,6 @@
   button.append(icon(), buttonText);
   shield(button);
 
-  // Keep clicks from pausing the video and keys from seeking.
-  function shield(node) {
-    for (const type of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "wheel", "keydown", "keyup", "keypress", "contextmenu"]) {
-      node.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
-    }
-  }
-
   function placeButton() {
     const { videoId, listId, channel, isShort } = pageInfo();
     const player = videoId && document.querySelector(isShort ? "#shorts-player" : "#movie_player");
@@ -125,14 +67,14 @@
 
   function currentJob() {
     const { videoId } = pageInfo();
-    return videoId && jobs.findLast((job) => job.videoId === videoId && !job.batchId && ACTIVE.includes(job.status));
+    return videoId && state.jobs.findLast((job) => job.videoId === videoId && !job.batchId && ACTIVE.includes(job.status));
   }
 
   const sourceOf = ({ listId, channel }) => listId || channel?.[0];
 
   // The running download for this playlist/channel (combined if it was started twice).
   function runningBatch(source) {
-    const running = source ? batches.filter((batch) => batch.active && batch.source === source) : [];
+    const running = source ? state.batches.filter((batch) => batch.active && batch.source === source) : [];
     if (!running.length) return null;
     const sum = (key) => running.reduce((total, batch) => total + batch[key], 0);
     const total = sum("total");
@@ -140,23 +82,12 @@
     return { ids: running.map((batch) => batch.id), percent, text: countText(sum("done"), total, percent) };
   }
 
-  const countText = (done, total, percent) => `${done}/${total} (${Math.floor(percent)}%)`;
-
-  async function stop(list) {
-    try {
-      await send({ type: "cancel", jobIds: list.map((job) => job.id) });
-      toast(list.length > 1 ? "Remaining downloads stopped" : "Download stopped");
-    } catch (error) {
-      toast(error.message);
-    }
-  }
-
   function renderButton() {
     const info = pageInfo();
     const { videoId, channel } = info;
     const batch = runningBatch(sourceOf(info));
     const job = currentJob();
-    const done = !job && !batch && Boolean(videoId) && downloaded.has(videoId);
+    const done = !job && !batch && Boolean(videoId) && state.downloaded.has(videoId);
     const text = job ? (hovering && !panel ? "Stop" : statusText(job))
       : batch ? batch.text
       : done ? (hovering || panel ? "Download again" : "Downloaded")
@@ -164,18 +95,6 @@
     if (buttonText.textContent !== text) buttonText.textContent = text;
     button.classList.toggle("ytd-dl-busy", Boolean(job));
     button.classList.toggle("ytd-dl-done", done);
-  }
-
-  function statusText(job) {
-    switch (job.status) {
-      case "queued": return "Queued";
-      case "preparing": return "Preparing...";
-      case "downloading": return `${Math.floor(job.percent || 0)}%`;
-      case "processing": return "Finishing...";
-      case "done": return "Done";
-      case "canceled": return "Stopped";
-      default: return "Error";
-    }
   }
 
   // ---------- Panel ----------
@@ -222,36 +141,16 @@
     renderButton();
   }
 
-  // Ignore a stale answer if the tab changed or the panel closed during the lookup.
-  async function load(target, text, request, render) {
+  function loadInto(target, text, request, render) {
+    // Ignore a stale answer if the tab changed or the panel closed during the lookup.
     const token = (target.token = Symbol());
-    target.body.replaceChildren(el("div", { class: "ytd-dl-note ytd-dl-loading" }, text));
-    try {
-      const data = await request();
-      if (panel === target && target.token === token) render(data);
-    } catch (error) {
-      if (panel !== target || target.token !== token) return;
-      target.body.replaceChildren(
-        el("div", { class: "ytd-dl-note ytd-dl-error" }, error.message),
-        el("button", { class: "ytd-dl-secondary", type: "button", onclick: () => load(target, text, request, render) }, "Try again"));
-    }
+    load(target.body, () => panel === target && target.token === token, text, request, render);
   }
 
   function showVideo(target) {
-    load(target, "Checking available qualities...", () => send({ type: "formats", videoId: target.videoId }), (data) => {
-      const rows = data.formats.map((format) => qualityRow(target, data,
-        format.quality, `${format.quality}p${format.fps > 30 ? format.fps : ""}`,
-        ["MP4", NAMES[format.quality]].filter(Boolean).join(" · "), format.size));
-      if (data.hasAudio) rows.push(qualityRow(target, data, "mp3", "MP3", "Audio only", data.audioSize));
-      target.body.replaceChildren(el("div", { class: "ytd-dl-label" }, "Choose quality"), ...rows);
+    loadInto(target, "Checking available qualities...", () => send({ type: "formats", videoId: target.videoId }), (data) => {
+      target.body.replaceChildren(...qualityRows(data, (item) => download(target, [item])));
     });
-  }
-
-  function qualityRow(target, data, quality, name, detail, size) {
-    return el("button", {
-      class: "ytd-dl-row", type: "button",
-      onclick: () => download(target, [{ videoId: data.videoId, title: data.title, quality }]),
-    }, el("b", {}, name), el("span", {}, detail), el("em", {}, formatSize(size)), icon());
   }
 
   function showPlaylist(target) {
@@ -269,7 +168,7 @@
 
   // List for both playlists and channels. fetchPage is only for channels, which load in pages.
   function showList(target, text, request, fetchPage) {
-    load(target, text, request, (data) => {
+    loadInto(target, text, request, (data) => {
       const isChannel = Boolean(fetchPage);
       const videos = [];
       const boxes = [];
@@ -296,7 +195,7 @@
       function add(more) {
         for (const video of more) {
           if (videos.some((item) => item.id === video.id)) continue;
-          const done = downloaded.has(video.id);
+          const done = state.downloaded.has(video.id);
           // Playlists start fully ticked except downloaded videos (they would become second copies). On channels the user picks.
           const box = el("input", { type: "checkbox", checked: !isChannel && !done, onchange: update });
           videos.push(video);
@@ -315,13 +214,13 @@
 
       // On every update: highlight and bar for running videos, queued/downloaded/failed for the rest.
       function refresh() {
-        const latest = new Map(jobs.map((job) => [job.videoId, job]));
+        const latest = new Map(state.jobs.map((job) => [job.videoId, job]));
         let first = null;
         rows.forEach((row, i) => {
           const job = latest.get(videos[i].id);
           const live = Boolean(job) && ACTIVE.includes(job.status);
           const running = live && job.status !== "queued";
-          const saved = downloaded.has(videos[i].id);
+          const saved = state.downloaded.has(videos[i].id);
           const failed = !live && !saved && job?.status === "error";
           if (live !== row.live) {
             row.live = live;
@@ -359,7 +258,7 @@
       const stopButton = el("button", { class: "ytd-dl-stop", type: "button", onclick: () => {
         const ids = runningBatch(source)?.ids || [];
         stopButton.disabled = true;
-        stop(jobs.filter((job) => ids.includes(job.batchId) && ACTIVE.includes(job.status)));
+        stop(state.jobs.filter((job) => ids.includes(job.batchId) && ACTIVE.includes(job.status)));
       } }, "Stop");
       const status = el("div", { class: "ytd-dl-status", hidden: true },
         el("div", { class: "ytd-dl-count" }, statusFill, statusTextNode), stopButton);
@@ -415,103 +314,12 @@
     }
   }
 
-  // ---------- Toast + job updates ----------
-
-  function toast(text) {
-    document.querySelector(".ytd-dl-toast")?.remove();
-    const node = el("div", { class: "ytd-dl-toast", role: "status" }, text);
-    (document.fullscreenElement || document.body).append(node);
-    setTimeout(() => node.remove(), 4500);
-  }
-
-  // Playlist/channel progress (2/20), in the bottom corner of every YouTube page.
-  const progress = el("div", { class: "ytd-dl-progress", role: "status" });
-  const shown = new Map(); // batchId -> {root, count, fill, detail, ended}
-
-  function renderCards(batches) {
-    for (const batch of batches) {
-      let card = shown.get(batch.id);
-      if (!card) {
-        if (!batch.active) continue; // group that finished earlier
-        card = { count: el("b"), fill: el("i"), detail: el("small") };
-        card.stop = el("button", { type: "button", onclick: () => {
-          card.stop.disabled = true;
-          stop(jobs.filter((job) => (job.batchId || job.id) === batch.id && ACTIVE.includes(job.status)));
-        } }, "Stop");
-        card.root = el("div", { class: "ytd-dl-batch" },
-          el("div", {}, el("span", { title: batch.name }, batch.name), card.count),
-          el("div", { class: "ytd-dl-bar" }, card.fill),
-          el("div", {}, card.detail, card.stop));
-        shown.set(batch.id, card);
-        progress.append(card.root);
-      }
-      card.count.textContent = batch.single ? `${Math.floor(batch.percent)}%` : countText(batch.done, batch.total, batch.percent);
-      card.stop.hidden = !batch.active;
-      card.fill.style.width = `${batch.percent}%`;
-      card.detail.textContent = batch.single || [
-        batch.active ? `${batch.active} left, downloading in the background` : batch.canceled ? `${batch.canceled} stopped` : "Done", batch.failed ? `${batch.failed} failed` : "",
-      ].filter(Boolean).join(" · ");
-      clearTimeout(card.ended);
-      if (!batch.active) card.ended = setTimeout(() => removeBatch(batch.id), 10000);
-    }
-    for (const id of shown.keys()) if (!batches.some((batch) => batch.id === id)) removeBatch(id);
-    if (shown.size && !progress.isConnected) document.body?.append(progress);
-  }
-
-  // Single videos use the same card, with a percentage instead of a count.
-  function singles(list) {
-    return list.filter((job) => !job.batchId && job.status !== "canceled").map((job) => ({
-      id: job.id, name: job.title || "Video", active: ACTIVE.includes(job.status), percent: job.percent || 0,
-      single: [job.label, job.status === "downloading" ? "Downloading" : job.status === "error" ? job.error : statusText(job)]
-        .filter(Boolean).join(" · "),
-    }));
-  }
-
-  function removeBatch(id) {
-    shown.get(id)?.root.remove();
-    shown.delete(id);
-    if (!shown.size) progress.remove();
-  }
-
-  function onJobs(next) {
-    const { videoId } = pageInfo();
-    for (const job of next) {
-      const before = jobs.find((item) => item.id === job.id);
-      if (!before || before.status === job.status || job.videoId !== videoId) continue;
-      if (job.status === "done") toast("Download complete. See Downloads/YouTube");
-      if (job.status === "error") toast(`Download failed: ${job.error}`);
-    }
-    jobs = next;
-    renderButton();
-    panel?.refresh?.();
-  }
-
-  function connect() {
-    try {
-      port = chrome.runtime.connect({ name: "jobs" });
-    } catch {
-      return clearInterval(timer); // the extension was reloaded
-    }
-    port.onMessage.addListener((message) => {
-      if (message.type === "jobs") {
-        batches = message.batches || [];
-        onJobs(message.jobs);
-        return renderCards([...batches, ...singles(message.jobs)]);
-      }
-      downloaded = new Set(message.ids);
-      renderButton();
-      panel?.refresh?.();
-    });
-    port.onDisconnect.addListener(() => { port = null; });
-  }
-
   // Runs at document_start: on slow connections the video plays long before the page finishes loading.
   // YouTube is a single-page app: the player can appear late or be replaced.
-  const timer = setInterval(() => {
-    placeButton();
-    if (!port) connect();
-  }, 1000);
+  YTD.start({
+    tick: placeButton,
+    onChange: () => { renderButton(); panel?.refresh?.(); },
+    isMine: (job) => job.videoId === pageInfo().videoId,
+  });
   document.addEventListener("yt-navigate-finish", placeButton);
-  connect();
-  placeButton();
 })();

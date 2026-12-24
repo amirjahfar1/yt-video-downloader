@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>YT Video Downloader</title>
+  <title>Video Downloader</title>
+  <link rel="stylesheet" href="content.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -11,6 +12,11 @@
     <button id="folder" class="btn">Open folder</button>
   </header>
   <p id="helper" class="notice" hidden></p>
+  <form id="link-form">
+    <input id="link" type="text" placeholder="Paste a video link from any site" aria-label="Video link" autocomplete="off" spellcheck="false">
+    <button class="btn">Get video</button>
+  </form>
+  <section id="found"></section>
   <div id="bulk" class="bulk" hidden>
     <span id="summary"></span>
     <button id="cancel-all" class="link">Stop all</button>
@@ -18,7 +24,8 @@
   </div>
   <section id="batches"></section>
   <main id="list"></main>
-  <p id="empty" class="hint">No downloads yet. Open a YouTube video and click the <b>Download</b> button on top of it.</p>
+  <p id="empty" class="hint">No downloads yet. Click the <b>Download</b> button on a video, or paste a link above.</p>
+  <script src="common.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

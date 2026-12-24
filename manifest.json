@@ -1,22 +1,86 @@
 {
   "manifest_version": 3,
-  "name": "YT Video Downloader by Amir Ali",
-  "version": "1.8.0",
-  "description": "Download YouTube videos, playlists or selected channel videos in the quality you choose (up to 4K) or as MP3.",
+  "name": "Video Downloader by Amir Ali",
+  "version": "2.0.0",
+  "description": "Download videos from YouTube, Instagram, X, TikTok, Facebook, Pinterest and more, in the quality you choose or as MP3.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxwZfFoO2wdECvHeH2hka4+DtM7aYZJptBpUibkQEJXf2EE0GA+jRUMeUwKqngMIAk9SOFV3bsFok/51QyKfDxGZdVvhI520129ftwW7miVS1ApOUQnl6dqVi+hiZaAZNtwVS2nbrzQavSYQKxwH3YZFSutY9lbnVCXI3IJqGidQ3+9bWPuMyITM8lQI3oHYSpqmOO9wEXyyV9ekUOKUoYOg9ivuStsDNZUCjyigyvkY6b8T3jJcL+dkeaPprQlpaM+TfyYGbAknqNjOsorMtp24sQZa92UvhLvYZhvSkSumlkVzqR2I57K/LAYIrgZyYNE7KOpwTPidSy3DUfas7bQIDAQAB",
-  "permissions": ["nativeMessaging", "storage"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["content.js"],
-      "css": ["content.css"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "common.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.instagram.com/*",
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://*.tiktok.com/*",
+        "https://*.facebook.com/*",
+        "https://*.linkedin.com/*",
+        "https://*.dailymotion.com/*",
+        "https://*.twitch.tv/*",
+        "https://*.bilibili.com/*",
+        "https://bsky.app/*",
+        "https://*.pinterest.com/*",
+        "https://*.pinterest.co.uk/*",
+        "https://*.pinterest.ca/*",
+        "https://*.pinterest.de/*",
+        "https://*.pinterest.fr/*",
+        "https://*.pinterest.es/*",
+        "https://*.pinterest.it/*",
+        "https://*.pinterest.pt/*",
+        "https://*.pinterest.at/*",
+        "https://*.pinterest.ch/*",
+        "https://*.pinterest.se/*",
+        "https://*.pinterest.dk/*",
+        "https://*.pinterest.ie/*",
+        "https://*.pinterest.nz/*",
+        "https://*.pinterest.com.au/*",
+        "https://*.pinterest.com.mx/*",
+        "https://*.pinterest.co.kr/*",
+        "https://*.pinterest.jp/*",
+        "https://*.pinterest.cl/*",
+        "https://*.pinterest.ph/*",
+        "https://*.pinterest.ru/*"
+      ],
+      "js": [
+        "common.js",
+        "social.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

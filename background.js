@@ -124,7 +124,7 @@ const activeJobs = () => [...jobs.values()].filter((job) => ACTIVE.has(job.statu
 
 function startJob(spec) {
   const same = activeJobs().find(
-    (job) => job.videoId === spec.videoId && job.quality === spec.quality && job.playlistTitle === spec.playlistTitle
+    (job) => job.videoId === spec.videoId && (job.item || 0) === (spec.item || 0) && job.quality === spec.quality && job.playlistTitle === spec.playlistTitle
   );
   if (same) return;
   const job = { ...spec, id: crypto.randomUUID(), status: "queued", percent: 0 };
@@ -133,8 +133,8 @@ function startJob(spec) {
 }
 
 function submit(job) {
-  const { videoId, quality, playlistTitle, index } = job;
-  ask("download", { videoId, quality, playlistTitle, index, jobId: job.id }).catch((error) => {
+  const { videoId, quality, playlistTitle, index, item } = job;
+  ask("download", { videoId, quality, playlistTitle, index, item, jobId: job.id }).catch((error) => {
     // If the helper died, resume() handles it; this is only for a refusal by the helper.
     if (!native || !ACTIVE.has(job.status)) return;
     Object.assign(job, { status: "error", error: error.message });
@@ -231,8 +231,8 @@ const actions = {
     const old = jobs.get(jobId);
     if (!old || ACTIVE.has(old.status)) return;
     jobs.delete(jobId);
-    const { videoId, title, quality, playlistTitle, index, batchId, source } = old;
-    startJob({ videoId, title, quality, playlistTitle, index, batchId, source });
+    const { videoId, title, quality, playlistTitle, index, batchId, source, item } = old;
+    startJob({ videoId, title, quality, playlistTitle, index, batchId, source, item });
     publish();
   },
   cancel: async ({ jobIds }) => {
@@ -248,7 +248,21 @@ const actions = {
   },
 };
 
-chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+// Web pages may only ask for videos of the sites the extension runs on.
+// Any other link has to be pasted into the popup by the user.
+const SITE_MATCHES = chrome.runtime.getManifest().content_scripts.flatMap((script) => script.matches)
+  .map((match) => match.replace("https://", "").replace("/*", ""));
+
+function fromKnownSite(videoId) {
+  if (!String(videoId).startsWith("https://")) return true; // YouTube ID, checked by the helper
+  const host = new URL(videoId).hostname;
+  return SITE_MATCHES.some((site) => (site.startsWith("*.") ? `.${host}`.endsWith(site.slice(1)) : host === site));
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  const fromPopup = sender.url?.startsWith(chrome.runtime.getURL(""));
+  const wanted = [message, ...(message.items || [])].map((item) => item.videoId).filter(Boolean);
+  if (!fromPopup && !wanted.every(fromKnownSite)) return respond({ ok: false, error: "This link is not allowed here." });
   const action = Object.hasOwn(actions, message.type) && actions[message.type];
   if (!action) return;
   ready

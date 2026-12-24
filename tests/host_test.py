@@ -1,6 +1,6 @@
 """Tests the helper over its real protocol: stdin/stdout, like Chrome does.
 
-Run: python3 tests/host_test.py [unit|errors|offline|video|mp3|playlist|channel|lookahead|cancel]
+Run: python3 tests/host_test.py [unit|errors|offline|video|mp3|playlist|channel|lookahead|sites|cancel]
 unit, errors and offline do not need YouTube. HOST_CMD tests an installed helper (host.bat).
 The network tests can run in parallel as separate processes.
 HOME is a temp folder, so nothing is written to the real Downloads.
@@ -194,6 +194,24 @@ def unit(_client):
     assert host.safe_folder("../../a/b:$HOME") == "_.._a_b__HOME"
     assert host.safe_folder("...") == "Playlist"
 
+    # Other sites: links are checked, and files go into a folder per site.
+    for good, site in (("https://www.instagram.com/reel/Abc/", "Instagram"), ("https://x.com/a/status/1", "X"),
+                       ("https://www.pinterest.co.uk/pin/1/", "Pinterest"), ("https://notx.com/v", "Other videos"),
+                       (SHORT, "YouTube")):
+        assert host.site_of(host.check_video(good)) == site, good
+    for bad in ("http://x.com/a", "https://127.0.0.1/v", "https://localhost/v", "https://printer.local/v", "https://x.com:8080/v",
+                "https://user@x.com/v", "https://x.com/a b", "https://[::1]/v", "file:///etc/passwd", "--exec=x", "https://10.1/v", None):
+        try:
+            host.check_video(bad)
+        except host.UserError:
+            continue
+        raise AssertionError("accepted %r" % bad)
+    plain = {"formats": [dict(format_id=n, url="", ext="mp4", protocol="https") for n in ("sd", "hd")]}
+    assert host.pick(plain, 9999, False) == ("hd", 0, "Original") and host.pick(plain, 0, True)[0] == "hd"
+    marked = {"formats": [video("clean", "", "h264", 576, 1024, acodec="aac"),
+                          video("logo", "watermarked", "avc1", 576, 1024, acodec="aac", tbr=9000)]}
+    assert host.pick(marked, 9999, False)[0] == "clean"
+
 
 def errors(client):
     assert client.ask(1, type="ping")["ok"]
@@ -213,8 +231,8 @@ def video(client):
     reply = client.ask(1, type="formats", videoId=SHORT)
     assert reply["ok"], reply["error"]
     data = reply["data"]
-    assert data["formats"] and data["hasAudio"], data
-    top = data["formats"][0]["quality"]
+    assert data["items"][0]["formats"] and data["items"][0]["hasAudio"], data
+    top = data["items"][0]["formats"][0]["quality"]
     client.send(reqId=2, type="download", jobId="v", videoId=SHORT, quality=top)
     done = client.finish("v")
     assert done["status"] == "done", done
@@ -274,6 +292,27 @@ def lookahead(client):
     print("   checked ahead:", checked)
 
 
+def sites(client):
+    """Public posts on other sites. Each may disappear one day, so every result is listed."""
+    posts = {"Instagram": "https://www.instagram.com/reel/Chunk8-jurw/", "Pinterest": "https://www.pinterest.com/pin/664281013778109217/",
+             "TikTok": "https://www.tiktok.com/@patroxofficial/video/6742501081818877190", "X": "https://x.com/CTVJLaidlaw/status/1600649710662213632",
+             "Facebook": "https://www.facebook.com/video.php?v=274175099429670", "Bluesky": "https://bsky.app/profile/bsky.app/post/3l3vgf77uco2g",
+             "LinkedIn": "https://www.linkedin.com/posts/the-mathworks_2_what-is-mathworks-cloud-center-activity-7151241570371948544-4Gu7",
+             "Twitch": "https://clips.twitch.tv/FaintLightGullWholeWheat"}
+    for site, url in posts.items():
+        client.send(reqId=site, type="download", jobId=site, videoId=url, quality=480)
+    failed = []
+    for site in posts:
+        done = client.finish(site)
+        ok = done["status"] == "done"
+        path = os.path.join(client.home, "Downloads", site, done.get("file", ""))
+        kinds = sorted(s["codec_type"] for s in streams(path)) if ok else done.get("error")
+        print("  ", site, done.get("file"), kinds)
+        if not ok or "video" not in kinds:
+            failed.append(site)
+    assert not failed, failed
+
+
 def cancel(client):
     for n in range(3):  # two run, the third stays queued
         client.send(reqId=n, type="download", jobId="c%d" % n, videoId=LONG, quality=[2160, 1440, 1080][n])
@@ -288,7 +327,7 @@ def cancel(client):
 
 
 if __name__ == "__main__":
-    tests = {f.__name__: f for f in (unit, errors, offline, video, mp3, playlist, channel, lookahead, cancel)}
+    tests = {f.__name__: f for f in (unit, errors, offline, video, mp3, playlist, channel, lookahead, sites, cancel)}
     for name in sys.argv[1:] or tests:
         with tempfile.TemporaryDirectory() as home:
             client = None if name in ("unit", "offline") else Client(home)

@@ -115,3 +115,41 @@ chrome.runtime.connect({ name: "jobs" }).onMessage.addListener((message) => {
   renderAll();
 });
 send({ type: "ping" });
+
+// ---------- Paste a link ----------
+
+// YouTube links become a video ID, everything else is passed on as it is.
+function parseLink(text) {
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    throw new Error("This is not a valid link.");
+  }
+  url.protocol = "https:";
+  const host = url.hostname.replace(/^(www|m|music)\./, "");
+  if (host === "youtube.com" || host === "youtu.be") {
+    const id = host === "youtu.be" ? url.pathname.slice(1, 12) : url.searchParams.get("v") || url.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{11})/)?.[1];
+    if (!/^[\w-]{11}$/.test(id || "")) throw new Error("Open this page on YouTube to download a playlist or channel.");
+    return id;
+  }
+  return url.href;
+}
+
+$("link-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const token = ($("found").token = Symbol());
+  const isCurrent = () => $("found").token === token;
+  YTD.load($("found"), isCurrent, "Looking for the video...", async () => YTD.send({ type: "formats", videoId: parseLink($("link").value.trim()) }), (data) => {
+    $("found").replaceChildren(...YTD.qualityRows(data, async (item) => {
+      await send({ type: "download", items: [item] });
+      $("found").replaceChildren();
+      $("link").value = "";
+    }));
+  });
+});
+
+// Suggest the page the user is on (activeTab: only when they open the popup).
+chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+  if (/^https:\/\/[^/]+\/./.test(tab?.url || "") && !$("link").value) $("link").value = tab.url;
+});

@@ -6,8 +6,8 @@ Protocol (4-byte length + JSON in both directions):
   response: {reqId, ok, data | error}
   event   : {event: "job", jobId, status, ...}
 
-The extension never sends URLs, paths or command-line arguments, only IDs and a
-quality. They are validated here, and the URL is built here.
+A video is named by its YouTube ID or, for other sites, by an https link. IDs and
+links are validated here. Paths and command-line arguments are never accepted.
 """
 import json
 import os
@@ -21,9 +21,9 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
-VERSION = "1.4.0"
+VERSION = "2.0.0"
 WINDOWS = os.name == "nt"
 MAX_PARALLEL = 2
 LOOKAHEAD = 4  # check this many queued videos ahead; more could get us blocked by YouTube
@@ -51,6 +51,13 @@ LIST_ID = re.compile(r"[\w-]{2,64}", re.ASCII)
 CHANNEL = re.compile(r"@[\w.\-\u00b7\u200c\u200d]{1,100}|(?:channel|c|user)/[\w.\-]{1,100}")
 CHANNEL_TABS = ("videos", "shorts", "streams")
 CHANNEL_PAGE = 200
+# Public host names only: no IP addresses, ports, logins or names inside the local network.
+PUBLIC_HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]")
+PRIVATE_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".arpa", ".test")
+SITES = [("instagram.com", "Instagram"), ("x.com", "X"), ("twitter.com", "X"), ("tiktok.com", "TikTok"),
+         ("facebook.com", "Facebook"), ("fb.watch", "Facebook"), ("pin.it", "Pinterest"), ("linkedin.com", "LinkedIn"),
+         ("dailymotion.com", "Dailymotion"), ("twitch.tv", "Twitch"), ("bilibili.com", "Bilibili"),
+         ("bsky.app", "Bluesky"), ("reddit.com", "Reddit"), ("vimeo.com", "Vimeo")]
 JOB_ID = re.compile(r"[\w-]{1,64}", re.ASCII)
 
 
@@ -62,6 +69,40 @@ def check(pattern, value, name):
     if not isinstance(value, str) or not pattern.fullmatch(value):
         raise UserError("Invalid %s." % name)
     return value
+
+
+def check_video(value):
+    """A YouTube video ID, or an https link to a video on another site."""
+    if isinstance(value, str) and VIDEO_ID.fullmatch(value):
+        return value
+    if isinstance(value, str) and len(value) <= 2000 and re.fullmatch(r"https://[\x21-\x7e]+", value):
+        try:
+            netloc = urlsplit(value).netloc.lower()
+        except ValueError:
+            netloc = ""
+        if PUBLIC_HOST.fullmatch(netloc) and not netloc.endswith(PRIVATE_SUFFIXES):
+            return value
+    raise UserError("This is not a valid video link.")
+
+
+def video_url(video):
+    return video if video.startswith("https://") else "https://www.youtube.com/watch?v=" + video
+
+
+def site_of(video):
+    if not video.startswith("https://"):
+        return "YouTube"
+    host = urlsplit(video).netloc.lower()
+    if re.search(r"(?:^|\.)pinterest\.[a-z.]+$", host):
+        return "Pinterest"
+    for domain, name in SITES:
+        if host == domain or host.endswith("." + domain):
+            return name
+    return "Other videos"
+
+
+def site_folder(video):
+    return os.path.join(os.path.dirname(DOWNLOAD_ROOT), site_of(video))
 
 
 def tool(name):
@@ -82,9 +123,18 @@ ERRORS = [
     ("playlist does not exist", "Playlist not found, or it is private."),
     ("does not have a", "This channel tab has no videos. Open its Videos, Shorts or Live tab and try again."),
     ("video unavailable", "This video is unavailable."),
-    ("http error 403", "YouTube refused the download (403). Run this in a terminal, then try again: " + UPDATE_HELP),
+    ("http error 403", "The site refused the download (403). Run this in a terminal, then try again: " + UPDATE_HELP),
+    ("ip address is blocked", "The site is blocking this video for your connection or country."),
+    ("geo-restricted", "This video is not available in your country."),
+    ("no video could be found", "There is no video in this post."),
+    ("there is no video in this post", "There is no video in this post."),
+    ("unable to obtain file audio codec", "This video has no sound."),
+    ("unsupported url", "No video was found at this link, or the site is not supported."),
+    ("http error 404", "This video was not found. It may have been deleted."),
     ("no space left", "The disk is full."),
     ("failed to resolve", "Check your internet connection."),
+    # Last, because yt-dlp mentions cookies in many of the messages above too.
+    ("--cookies", "This site only shows this video to signed-in users, so it can't be downloaded."),
 ]
 
 
@@ -121,7 +171,7 @@ def ytdlp_json(args, timeout, on_start=None):
     except subprocess.TimeoutExpired:
         kill(proc)
         proc.communicate()
-        raise UserError("YouTube took too long to respond. Please try again.")
+        raise UserError("The site took too long to respond. Please try again.")
     if proc.returncode != 0:
         raise UserError(friendly(err.decode("utf-8", "replace")))
     return json.loads(out)
@@ -145,7 +195,14 @@ def video_info(video_id, on_start=None):
 
 
 def fetch_info(video_id, on_start):
-    info = ytdlp_json(["--no-playlist", "https://www.youtube.com/watch?v=" + video_id], 90, on_start)
+    # A post can hold several videos (an Instagram carousel, for example): keep up to 20.
+    info = ytdlp_json(["--no-playlist", "-I", "1:20", video_url(video_id)], 90, on_start)
+    if info.get("_type") == "playlist":
+        info["entries"] = [entry for entry in info.get("entries") or [] if entry and entry.get("formats")]
+        if not info["entries"]:
+            raise UserError("There is no video in this post.")
+        if len(info["entries"]) == 1:
+            info = info["entries"][0]
     if info.get("is_live") or info.get("live_status") == "is_upcoming":
         raise UserError("Live and upcoming videos can't be downloaded. Try again after the stream ends.")
     with _info_lock:
@@ -177,7 +234,7 @@ def quality_of(fmt):
 
 def codec_rank(fmt):
     # H.264 plays everywhere; above it (1440p+) prefer AV1 over VP9.
-    codec = fmt.get("vcodec") or ""
+    codec = fmt.get("vcodec") or "avc1"  # sites that don't name the codec serve plain H.264
     return 3 if codec.startswith("avc1") else 2 if codec.startswith("av01") else 1
 
 
@@ -197,30 +254,35 @@ def best_audio(info):
 def best_videos(info):
     """{quality: the most suitable format for it}"""
     best = {}
-    for f in info.get("formats", []):
-        if f.get("vcodec") in (None, "none") or f.get("ext") == "mhtml" or f.get("has_drm"):
+    for order, f in enumerate(info.get("formats", [])):  # yt-dlp lists the best last
+        if f.get("vcodec") == "none" or f.get("ext") == "mhtml" or f.get("has_drm"):
             continue
-        quality = quality_of(f)
-        if not quality:
-            continue
-        score = ((f.get("dynamic_range") or "SDR") == "SDR", round(f.get("fps") or 0),
+        quality = quality_of(f)  # 0 when the site doesn't say
+        score = ("watermark" not in (f.get("format_note") or "").lower(),
+                 (f.get("dynamic_range") or "SDR") == "SDR", round(f.get("fps") or 0),
                  codec_rank(f), f.get("protocol") == "https", f.get("acodec") == "none",
-                 f.get("tbr") or 0)
+                 f.get("tbr") or 0, order)
         if quality not in best or score > best[quality][0]:
             best[quality] = (score, f)
+    if len(best) > 1:
+        best.pop(0, None)
     return {quality: pair[1] for quality, pair in best.items()}
 
 
 def needs_audio(video):
-    return video.get("acodec") in (None, "none")
+    # Neither codec named means one ordinary file with picture and sound.
+    return video.get("acodec") == "none" or (video.get("acodec") is None and bool(video.get("vcodec")))
 
 
 def pick(info, wanted, audio_only):
     """(format selector, total bytes, label)"""
     audio, duration = best_audio(info), info.get("duration")
     if audio_only:
-        if not audio:
-            raise UserError("This video has no separate audio.")
+        if not audio:  # no separate audio: take it out of the smallest complete file
+            complete = [f for _q, f in sorted(best_videos(info).items()) if not needs_audio(f)]
+            if not complete:
+                raise UserError("This video has no sound.")
+            return complete[0]["format_id"], size_of(complete[0], duration), "MP3"
         return audio["format_id"], size_of(audio, duration), "MP3"
     videos = best_videos(info)
     if not videos:
@@ -232,18 +294,21 @@ def pick(info, wanted, audio_only):
     if needs_audio(video) and audio:
         selector += "+" + audio["format_id"]
         total += size_of(audio, duration)
-    return selector, total, "%dp" % quality
+    return selector, total, "%dp" % quality if quality else "Original"
 
 
 def list_formats(video_id):
     info = video_info(video_id)
-    audio = best_audio(info)
     items = []
-    for quality, video in sorted(best_videos(info).items(), reverse=True):
-        items.append({"quality": quality, "fps": round(video.get("fps") or 0),
-                      "size": pick(info, quality, False)[1]})
-    return {"videoId": video_id, "title": info.get("title"), "formats": items,
-            "hasAudio": bool(audio), "audioSize": size_of(audio, info.get("duration"))}
+    for entry in info.get("entries") or [info]:
+        videos, audio = best_videos(entry), best_audio(entry)
+        items.append({
+            "title": entry.get("title") or info.get("title") or "Video",
+            "formats": [{"quality": quality, "fps": round(video.get("fps") or 0), "size": pick(entry, quality, False)[1]}
+                        for quality, video in sorted(videos.items(), reverse=True)],
+            "hasAudio": bool(audio) or any(not needs_audio(video) for video in videos.values()),
+            "audioSize": size_of(audio, entry.get("duration"))})
+    return {"videoId": video_id, "site": site_of(video_id), "title": items[0]["title"], "items": items}
 
 
 def list_playlist(list_id, video_id):
@@ -322,10 +387,12 @@ def history(_msg):
 class Job:
     def __init__(self, msg):
         self.id = check(JOB_ID, msg.get("jobId"), "job ID")
-        self.video_id = check(VIDEO_ID, msg.get("videoId"), "video ID")
+        self.video_id = check_video(msg.get("videoId"))
+        item = msg.get("item")
+        self.item = item if type(item) is int and 0 <= item < 20 else 0
         self.audio = msg.get("quality") == "mp3"
         self.quality = 0 if self.audio else msg.get("quality")
-        if not self.audio and (type(self.quality) is not int or not 100 <= self.quality <= 9999):
+        if not self.audio and (type(self.quality) is not int or not 1 <= self.quality <= 9999):
             raise UserError("Invalid quality.")
         self.folder = safe_folder(str(msg["playlistTitle"])) if msg.get("playlistTitle") else ""
         index = msg.get("index")
@@ -351,12 +418,17 @@ class Job:
     def emit(self, status, **extra):
         send(dict(extra, event="job", jobId=self.id, status=status))
 
+    def info(self, on_start=None):
+        info = video_info(self.video_id, on_start)
+        entries = info.get("entries")
+        return entries[min(self.item, len(entries) - 1)] if entries else info
+
     def prefetch(self):
         """Check the quality before its turn. If this fails, the download tries again itself."""
         try:
             if self.canceled or self.started:
                 return
-            label = pick(video_info(self.video_id), self.quality, self.audio)[2]
+            label = pick(self.info(), self.quality, self.audio)[2]
             with self.lock:
                 if not self.canceled and not self.started:
                     self.emit("queued", label=label)
@@ -371,7 +443,7 @@ class Job:
         try:
             if not self.canceled:
                 self.emit("preparing")
-                info = video_info(self.video_id, self.attach)
+                info = self.info(self.attach)
             if not self.canceled:
                 temp = tempfile.mkdtemp(prefix="ytd-")
                 path = self.download(info, temp)
@@ -379,7 +451,8 @@ class Job:
                 self.emit("canceled")
             else:
                 finished_paths[self.id] = path
-                self.emit("done", percent=100, file=os.path.basename(path))
+                self.emit("done", percent=100, file=os.path.basename(path),
+                          place="Downloads/" + "/".join(filter(None, [site_of(self.video_id), self.folder])))
         except Exception as error:  # every job error must reach the user
             if self.canceled:
                 self.emit("canceled")
@@ -427,7 +500,7 @@ class Job:
             raise UserError("The download finished but the file is missing.")
         if self.canceled:
             return None
-        return move_unique(path, os.path.join(DOWNLOAD_ROOT, self.folder))
+        return move_unique(path, os.path.join(site_folder(self.video_id), self.folder))
 
     def follow(self, proc, total):
         """Read yt-dlp's output, send progress, and return the final file path."""
@@ -515,15 +588,16 @@ def cancel(msg):
 def reveal(msg):
     # The path never comes from the extension: only our own finished file, else the folder.
     path = finished_paths.get(msg.get("jobId"))
-    os.makedirs(DOWNLOAD_ROOT, exist_ok=True)
+    downloads_dir = os.path.dirname(DOWNLOAD_ROOT)
+    os.makedirs(downloads_dir, exist_ok=True)
     found = bool(path) and os.path.exists(path)
     if WINDOWS:
         if found:
             subprocess.Popen('explorer /select,"%s"' % os.path.normpath(path))
         else:
-            os.startfile(DOWNLOAD_ROOT)
+            os.startfile(downloads_dir)
     else:
-        subprocess.run(["/usr/bin/open", "-R", path] if found else ["/usr/bin/open", DOWNLOAD_ROOT], check=False)
+        subprocess.run(["/usr/bin/open", "-R", path] if found else ["/usr/bin/open", downloads_dir], check=False)
     return {}
 
 
@@ -535,7 +609,7 @@ def ping(_msg):
 
 HANDLERS = {
     "ping": ping,
-    "formats": lambda m: list_formats(check(VIDEO_ID, m.get("videoId"), "video ID")),
+    "formats": lambda m: list_formats(check_video(m.get("videoId"))),
     "playlist": lambda m: list_playlist(
         check(LIST_ID, m.get("listId"), "playlist ID"),
         check(VIDEO_ID, m["videoId"], "video ID") if m.get("videoId") else None),
