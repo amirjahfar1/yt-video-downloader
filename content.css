@@ -161,3 +161,11 @@
 .ytd-dl-layer > .ytd-dl-button:hover { opacity: 1; }
 .ytd-dl-layer > .ytd-dl-panel { max-width: calc(100vw - 16px); max-height: min(520px, calc(100vh - 16px)); }
 .ytd-dl-progress.ytd-dl-on-top { z-index: 2147483000; }
+
+/* "Open folder" on finished downloads. */
+.ytd-dl-toast { display: flex; align-items: center; gap: 14px; }
+.ytd-dl-open-folder { flex: none; padding: 5px 12px; border: none; border-radius: 6px; background: #f1641e; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ytd-dl-open-folder:hover, .ytd-dl-batch .ytd-dl-open-folder:hover { background: #d6551a; }
+.ytd-dl-batch .ytd-dl-open-folder { background: #f1641e; color: #fff; }
+.ytd-dl-batch .ytd-dl-card-action { flex: none; overflow: visible; }
+.ytd-dl-saved { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 10px; padding: 8px 10px 8px 12px; border-radius: 12px; background: #e8f5ee; color: #1e7d4a; font-weight: 600; }

@@ -7,7 +7,8 @@ Protocol (4-byte length + JSON in both directions):
   event   : {event: "job", jobId, status, ...}
 
 A video is named by its YouTube ID or, for other sites, by an https link. IDs and
-links are validated here. Paths and command-line arguments are never accepted.
+links are validated here. Command-line arguments are never accepted, and file names
+only to show a finished download inside the Downloads folder.
 """
 import json
 import os
@@ -23,7 +24,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote, urlsplit
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 WINDOWS = os.name == "nt"
 MAX_PARALLEL = 2
 LOOKAHEAD = 4  # check this many queued videos ahead; more could get us blocked by YouTube
@@ -588,20 +589,39 @@ def cancel(msg):
     return {}
 
 
+def find_download(place, name):
+    """Path of a finished download from its folder ("Downloads/X") and file name, or None.
+
+    Only names below the Downloads folder count, so nothing else on the computer can be shown."""
+    if not isinstance(place, str) or not isinstance(name, str) or not name:
+        return None
+    parts = place.split("/")[1:] + [name]
+    if any(part in ("", ".", "..") or "/" in part or os.sep in part or "\0" in part for part in parts):
+        return None
+    downloads_dir = os.path.realpath(os.path.dirname(DOWNLOAD_ROOT))
+    path = os.path.realpath(os.path.join(downloads_dir, *parts))
+    return path if path.startswith(downloads_dir + os.sep) else None
+
+
 def reveal(msg):
-    # The path never comes from the extension: only our own finished file, else the folder.
-    path = finished_paths.get(msg.get("jobId"))
-    downloads_dir = os.path.dirname(DOWNLOAD_ROOT)
-    os.makedirs(downloads_dir, exist_ok=True)
-    found = bool(path) and os.path.exists(path)
-    if WINDOWS:
-        if found:
-            subprocess.Popen('explorer /select,"%s"' % os.path.normpath(path))
-        else:
-            os.startfile(downloads_dir)
+    """Open the folder with the file selected. If the file is gone, open its folder, else Downloads."""
+    path = find_download(msg.get("place"), msg.get("file"))
+    found = bool(path) and os.path.isfile(path)
+    folder = os.path.dirname(path) if path else ""
+    if not os.path.isdir(folder):
+        folder = os.path.dirname(DOWNLOAD_ROOT)
+        os.makedirs(folder, exist_ok=True)
+    show_in_file_manager(path if found else folder, found)
+    return {"found": found}
+
+
+def show_in_file_manager(path, select):
+    if not WINDOWS:
+        subprocess.run(["/usr/bin/open"] + (["-R"] if select else []) + [path], check=False)
+    elif select:
+        subprocess.Popen('explorer /select,"%s"' % os.path.normpath(path))
     else:
-        subprocess.run(["/usr/bin/open", "-R", path] if found else ["/usr/bin/open", downloads_dir], check=False)
-    return {}
+        os.startfile(path)
 
 
 def ping(_msg):

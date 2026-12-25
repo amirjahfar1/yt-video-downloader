@@ -31,7 +31,7 @@ function render(job) {
   const [label, message] = active
     ? ["Stop", { type: "cancel", jobIds: [job.id] }]
     : job.status === "done"
-      ? ["Show", { type: "reveal", jobId: job.id }]
+      ? ["Open folder", { type: "reveal", jobId: job.id }]
       : ["Retry", { type: "retry", jobId: job.id }];
 
   const node = document.createElement("div");

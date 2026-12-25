@@ -88,7 +88,9 @@ var YTD = globalThis.YTD || (() => {
 
   // One button per quality. A post with several videos gets a heading for each.
   function qualityRows(data, onPick) {
-    return data.items.flatMap((item, index) => {
+    const saved = state.jobs.findLast((job) => job.videoId === data.videoId && job.status === "done");
+    const note = saved ? [el("div", { class: "ytd-dl-saved" }, el("span", {}, "Already downloaded"), openFolderButton(saved.id))] : [];
+    return note.concat(data.items.flatMap((item, index) => {
       const row = (quality, name, detail, size) => el("button", {
         class: "ytd-dl-row", type: "button",
         onclick: () => onPick({ videoId: data.videoId, title: item.title, quality, item: index }),
@@ -99,7 +101,7 @@ var YTD = globalThis.YTD || (() => {
         : row(9999, "Original", "MP4", size));
       if (item.hasAudio) rows.push(row("mp3", "MP3", "Audio only", item.audioSize));
       return [el("div", { class: "ytd-dl-label" }, heading), ...rows];
-    });
+    }));
   }
 
   // Show a loading note, then the result or the error with a retry button.
@@ -136,11 +138,23 @@ var YTD = globalThis.YTD || (() => {
 
   // ---------- Toast + progress cards ----------
 
-  function toast(text) {
+  function toast(text, action) {
     document.querySelector(".ytd-dl-toast")?.remove();
-    const node = el("div", { class: "ytd-dl-toast", role: "status" }, text);
+    const node = el("div", { class: "ytd-dl-toast", role: "status" }, el("span", {}, text), action);
     (document.fullscreenElement || document.body).append(node);
-    setTimeout(() => node.remove(), 4500);
+    setTimeout(() => node.remove(), action ? 12000 : 4500);
+  }
+
+  // Opens the folder in Finder / File Explorer with the video selected.
+  function openFolderButton(jobId) {
+    return el("button", { class: "ytd-dl-open-folder", type: "button", onclick: async () => {
+      try {
+        const { found } = await send({ type: "reveal", jobId });
+        if (!found) toast("This file was moved or deleted.");
+      } catch (error) {
+        toast(error.message);
+      }
+    } }, "Open folder");
   }
 
   // Playlist/channel progress (2/20), in the bottom corner of the page.
@@ -157,21 +171,26 @@ var YTD = globalThis.YTD || (() => {
           card.stop.disabled = true;
           stop(state.jobs.filter((job) => (job.batchId || job.id) === batch.id && ACTIVE.includes(job.status)));
         } }, "Stop");
+        card.folder = el("span", { class: "ytd-dl-card-action", hidden: true });
         card.root = el("div", { class: "ytd-dl-batch" },
           el("div", {}, el("span", { title: batch.name }, batch.name), card.count),
           el("div", { class: "ytd-dl-bar" }, card.fill),
-          el("div", {}, card.detail, card.stop));
+          el("div", {}, card.detail, card.folder, card.stop));
         shown.set(batch.id, card);
         progress.append(card.root);
       }
       card.count.textContent = batch.single ? `${Math.floor(batch.percent)}%` : countText(batch.done, batch.total, batch.percent);
       card.stop.hidden = !batch.active;
+      // Finished: offer the folder, with the last finished video selected.
+      const last = !batch.active && state.jobs.findLast((job) => (job.batchId || job.id) === batch.id && job.status === "done");
+      if (last && card.folder.hidden) card.folder.replaceChildren(openFolderButton(last.id));
+      card.folder.hidden = !last;
       card.fill.style.width = `${batch.percent}%`;
       card.detail.textContent = batch.single || [
         batch.active ? `${batch.active} left, downloading in the background` : batch.canceled ? `${batch.canceled} stopped` : "Done", batch.failed ? `${batch.failed} failed` : "",
       ].filter(Boolean).join(" · ");
       clearTimeout(card.ended);
-      if (!batch.active) card.ended = setTimeout(() => removeBatch(batch.id), 10000);
+      if (!batch.active) card.ended = setTimeout(() => removeBatch(batch.id), 20000);
     }
     for (const id of shown.keys()) if (!batches.some((batch) => batch.id === id)) removeBatch(id);
     if (shown.size && !progress.isConnected) document.body?.append(progress);
@@ -205,7 +224,7 @@ var YTD = globalThis.YTD || (() => {
         state.batches = message.batches || [];
         for (const job of state.jobs) {
           if (!before.has(job.id) || before.get(job.id) === job.status || !isMine(job)) continue;
-          if (job.status === "done") toast(`Download complete. See ${job.place || "Downloads"}`);
+          if (job.status === "done") toast("Download complete", openFolderButton(job.id));
           if (job.status === "error") toast(`Download failed: ${job.error}`);
         }
         renderCards([...state.batches, ...singles(state.jobs)]);

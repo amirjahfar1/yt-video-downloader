@@ -29,6 +29,7 @@ The extension doesn't use your logins. Private posts, and sites that only show v
 - **Default quality is 1080p** for playlists and channels. A video without 1080p downloads in the next lower quality, such as 720p.
 - **Stop** a single video or a whole playlist at any time.
 - **Resumes by itself** after a Chrome restart or extension reload. A video that was halfway starts again from the beginning. Videos you stopped stay stopped.
+- **Open folder:** when a download finishes, one click opens its folder with the video selected.
 - **Remembers downloads:** finished videos show **Downloaded**. Downloading again creates a new copy and never replaces the old file.
 
 Files are saved in your Downloads folder, with one folder per site: `Downloads/YouTube`, `Downloads/Instagram`, `Downloads/X` and so on. YouTube playlists and channels get their own folder inside `Downloads/YouTube`.

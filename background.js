@@ -221,7 +221,10 @@ const actions = {
   formats: ({ videoId }) => ask("formats", { videoId }),
   playlist: ({ listId, videoId }) => ask("playlist", { listId, videoId }),
   channel: ({ channel, tab, start }) => ask("channel", { channel, tab, start }),
-  reveal: ({ jobId }) => ask("reveal", { jobId }),
+  reveal: ({ jobId }) => {
+    const { place, file } = jobs.get(jobId) || {};
+    return ask("reveal", { place, file });
+  },
   download: ({ items }) => {
     const batchId = items.length > 1 ? crypto.randomUUID() : undefined;
     for (const item of items) startJob({ ...item, batchId });

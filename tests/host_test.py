@@ -152,6 +152,18 @@ def offline(_client):
         assert "\u0627\u0631\u062f\u0648" in os.path.basename(host.finished_paths["one"])
         assert host.history({})["videoIds"] == ["aaaaaaaaaa1"]
 
+        # "Open folder" finds the file again from what the extension remembers, even in a new helper.
+        shown = []
+        host.show_in_file_manager = lambda path, select: shown.append((os.path.realpath(path), select))
+        done = [m for m in sent if m["jobId"] == "two" and m["status"] == "done"][0]
+        real = os.path.realpath(host.finished_paths["two"])
+        host.finished_paths.clear()
+        assert host.reveal(done) == {"found": True} and shown[-1] == (real, True), shown
+        assert host.reveal(dict(done, file="gone.mp4")) == {"found": False} and shown[-1] == (os.path.dirname(real), False)
+        downloads = os.path.realpath(os.path.join(temp, "Downloads"))
+        for place, name in (("Downloads/../media", "v.mp4"), ("Downloads", "../media/v.mp4"), ("Downloads//etc", "hosts"), (None, None)):
+            assert host.reveal({"place": place, "file": name}) == {"found": False} and shown[-1] == (downloads, False), (place, shown[-1])
+
         slow = job("slow", "aaaaaaaaaa2", 1080)
         worker = threading.Thread(target=slow.run)
         worker.start()
