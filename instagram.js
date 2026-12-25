@@ -87,6 +87,10 @@
   function scan() {
     if (!document.body) return;
     if (!layer.isConnected) document.body.append(layer);
+    // Reel viewer open: hide the gallery overlays behind it, but keep the floating
+    // bar visible (it docks to the top right) so a running selection can still be sent.
+    layer.hidden = viewerOpen();
+    if (layer.hidden) { renderBar(); return; }
     const found = findCards();
     for (const [anchor, link] of found) {
       let entry = cards.get(anchor);
@@ -144,10 +148,12 @@
     bar.start.textContent = `Download ${n}`;
     // When a reel viewer modal is open, slide the bar out of its way (the player
     // hides the music row behind a fixed bottom-center element).
-    bar.root.classList.toggle("ytd-dl-ig-bar-compact", modalOpen());
+    bar.root.classList.toggle("ytd-dl-ig-bar-compact", viewerOpen());
   }
 
-  function modalOpen() {
+  function viewerOpen() {
+    // The reel viewer swaps the URL to /<user>/reel/<id>/ (or /reel/<id>/).
+    if (REEL_PATH.test(location.pathname)) return true;
     for (const dialog of document.querySelectorAll('[role="dialog"]')) {
       const box = dialog.getBoundingClientRect();
       if (box.width > innerWidth * 0.5 && box.height > innerHeight * 0.5) return true;
