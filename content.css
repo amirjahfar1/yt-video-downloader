@@ -187,10 +187,17 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  padding: 7px;
+  left: auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999px;
   opacity: 0.92;
   white-space: nowrap;
+  gap: 0;
 }
 .ytd-dl-ig-mini:hover { opacity: 1; }
 .ytd-dl-ig-mini svg { width: 16px; height: 16px; }

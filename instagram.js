@@ -4,8 +4,9 @@
 
 (() => {
   if (!/(^|\.)instagram\.com$/.test(location.hostname)) return;
-  const { ACTIVE, state, el, icon, send, shield, load, qualityRows, toast } = YTD;
+  const { ACTIVE, state, el, icon, send, shield, toast } = YTD;
 
+  const DEFAULT_QUALITY = 720;
   const QUALITIES = [
     [9999, "Best available"], [1080, "1080p"], [720, "720p"],
     [480, "480p"], ["mp3", "Audio only (MP3)"],
@@ -24,7 +25,6 @@
   const layer = el("div", { class: "ytd-dl-layer ytd-dl-ig-layer" });
   const cards = new Map(); // anchor -> {root, link, check, button}
   const selected = new Set(); // canonical reel URLs
-  let panel = null; // single-reel quality panel {root, body, entry}
   let bar = null; // bottom floating bar {root, count, quality, start}
 
   // ---------- Thumbnail detection ----------
@@ -60,12 +60,12 @@
     });
     shield(entry.check);
     entry.button = el("button", {
-      type: "button", class: "ytd-dl-button ytd-dl-ig-mini", title: "Download this reel",
+      type: "button", class: "ytd-dl-button ytd-dl-ig-mini",
+      title: `Download this reel (${DEFAULT_QUALITY}p)`,
       onclick: (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (panel?.entry === entry) closePanel();
-        else openPanel(entry);
+        downloadOne(entry);
       },
     }, icon());
     shield(entry.button);
@@ -82,7 +82,6 @@
       entry.root.style.width = `${box.width}px`;
       entry.root.style.height = `${box.height}px`;
     }
-    if (panel) placePanel();
   }
 
   function scan() {
@@ -104,7 +103,6 @@
     }
     for (const [anchor, entry] of cards) {
       if (found.has(anchor)) continue;
-      if (panel?.entry === entry) closePanel();
       entry.root.remove();
       cards.delete(anchor);
     }
@@ -126,7 +124,7 @@
       const count = el("b");
       const quality = el("select", { class: "ytd-dl-ig-quality" },
         ...QUALITIES.map(([value, name]) => el("option", { value }, name)));
-      quality.value = "1080";
+      quality.value = String(DEFAULT_QUALITY);
       shield(quality);
       const start = el("button", { class: "ytd-dl-primary ytd-dl-ig-start", type: "button",
         onclick: () => startBatch() });
@@ -174,50 +172,21 @@
     }
   }
 
-  // ---------- Single-reel quality panel ----------
+  // ---------- Single-reel direct download ----------
 
-  function openPanel(entry) {
-    closePanel();
-    const body = el("div", { class: "ytd-dl-body" });
-    const root = el("div", { class: "ytd-dl-panel" },
-      el("div", { class: "ytd-dl-head" }, el("strong", {}, "Download reel"),
-        el("button", { class: "ytd-dl-close", type: "button", title: "Close",
-          ariaLabel: "Close", onclick: closePanel }, "×")),
-      body);
-    shield(root);
-    const target = (panel = { root, body, entry });
-    layer.append(root);
-    placePanel();
-    const link = entry.link;
-    load(body, () => panel === target, "Checking available qualities...",
-      () => send({ type: "formats", videoId: link }),
-      (data) => {
-        body.replaceChildren(...qualityRows(data, async (item) => {
-          try {
-            await send({ type: "download", items: [item] });
-            closePanel();
-            toast("Download started");
-          } catch (error) {
-            toast(error.message);
-          }
-        }));
-        placePanel();
-      });
-  }
-
-  function closePanel() {
-    panel?.root.remove();
-    panel = null;
-  }
-
-  function placePanel() {
-    if (!panel) return;
-    const anchor = panel.entry.anchor.getBoundingClientRect();
-    const width = panel.root.offsetWidth || 330;
-    const height = panel.root.offsetHeight || 240;
-    const left = Math.min(Math.max(anchor.left, 8), innerWidth - width - 8);
-    const top = Math.max(Math.min(anchor.bottom + 8, innerHeight - height - 8), 8);
-    panel.root.style.transform = `translate(${left}px, ${top}px)`;
+  async function downloadOne(entry) {
+    if (jobOf(entry.link)) return; // already downloading
+    entry.button.disabled = true;
+    try {
+      await send({ type: "download", items: [{
+        videoId: entry.link, quality: DEFAULT_QUALITY,
+      }] });
+      toast(`Download started (${DEFAULT_QUALITY}p)`);
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      entry.button.disabled = false;
+    }
   }
 
   // ---------- Loop ----------
