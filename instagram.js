@@ -24,9 +24,19 @@
 
   const layer = el("div", { class: "ytd-dl-layer ytd-dl-ig-layer" });
   const cards = new Map(); // anchor -> {root, link, check, button}
-  const selected = new Set(); // canonical reel URLs
   let bar = null; // bottom floating bar {root, count, quality, start}
   let viewerCheck = null; // {root, check, link} — checkbox next to the viewer's download button
+
+  // Selection survives a page reload (sessionStorage: same tab, cleared on close).
+  const SELECTED_KEY = "ytd-dl-ig-selected";
+  const readSelected = () => {
+    try { return new Set(JSON.parse(sessionStorage.getItem(SELECTED_KEY) || "[]")); }
+    catch { return new Set(); }
+  };
+  const saveSelected = () => {
+    try { sessionStorage.setItem(SELECTED_KEY, JSON.stringify([...selected])); } catch {}
+  };
+  const selected = readSelected();
 
   // ---------- Thumbnail detection ----------
 
@@ -124,6 +134,7 @@
     if (!selected.size) {
       bar?.root.remove();
       bar = null;
+      saveSelected();
       return;
     }
     if (!bar) {
@@ -149,6 +160,7 @@
     bar.count.textContent = `${n} reel${n === 1 ? "" : "s"} selected`;
     bar.start.textContent = `Download ${n}`;
     if (viewerCheck) viewerCheck.check.checked = selected.has(viewerCheck.link);
+    saveSelected();
     // When a reel viewer modal is open, slide the bar out of its way (the player
     // hides the music row behind a fixed bottom-center element).
     bar.root.classList.toggle("ytd-dl-ig-bar-compact", viewerOpen());
