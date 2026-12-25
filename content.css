@@ -260,6 +260,30 @@
 .ytd-dl-ig-bar-compact .ytd-dl-ig-bar-quality select { padding: 4px 8px; font-size: 12px; }
 .ytd-dl-ig-bar-compact .ytd-dl-ig-start, .ytd-dl-ig-bar-compact .ytd-dl-ig-clear { padding: 6px 12px; font-size: 12px; }
 
+/* Checkbox next to the viewer's Download button, for adding the opened reel to the batch. */
+.ytd-dl-ig-viewer-check {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483001;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #222;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ytd-dl-ig-viewer-check input {
+  width: 16px; height: 16px; margin: 0; accent-color: #f1641e; cursor: pointer;
+}
+
 /* "Open folder" on finished downloads. */
 .ytd-dl-toast { display: flex; align-items: center; gap: 14px; }
 .ytd-dl-open-folder { flex: none; padding: 5px 12px; border: none; border-radius: 6px; background: #f1641e; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }

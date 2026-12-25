@@ -26,6 +26,7 @@
   const cards = new Map(); // anchor -> {root, link, check, button}
   const selected = new Set(); // canonical reel URLs
   let bar = null; // bottom floating bar {root, count, quality, start}
+  let viewerCheck = null; // {root, check, link} — checkbox next to the viewer's download button
 
   // ---------- Thumbnail detection ----------
 
@@ -90,6 +91,7 @@
     // Reel viewer open: hide the gallery overlays behind it, but keep the floating
     // bar visible (it docks to the top right) so a running selection can still be sent.
     layer.hidden = viewerOpen();
+    updateViewerCheck();
     if (layer.hidden) { renderBar(); return; }
     const found = findCards();
     for (const [anchor, link] of found) {
@@ -146,9 +148,41 @@
     const n = selected.size;
     bar.count.textContent = `${n} reel${n === 1 ? "" : "s"} selected`;
     bar.start.textContent = `Download ${n}`;
+    if (viewerCheck) viewerCheck.check.checked = selected.has(viewerCheck.link);
     // When a reel viewer modal is open, slide the bar out of its way (the player
     // hides the music row behind a fixed bottom-center element).
     bar.root.classList.toggle("ytd-dl-ig-bar-compact", viewerOpen());
+  }
+
+  // The viewer gets its own checkbox: select the opened reel for the batch too.
+  function updateViewerCheck() {
+    const link = viewerOpen() ? canonicalFromPath(location.pathname) : null;
+    const video = link && [...document.querySelectorAll("video")]
+      .map((v) => ({ v, box: v.getBoundingClientRect() }))
+      .filter((x) => x.box.width > 200 && x.box.height > 300)
+      .sort((a, b) => a.box.left - b.box.left)[0];
+    if (!video) {
+      viewerCheck?.root.remove();
+      viewerCheck = null;
+      return;
+    }
+    if (!viewerCheck) {
+      const check = el("input", { type: "checkbox", onchange: () => {
+        if (check.checked) selected.add(viewerCheck.link);
+        else selected.delete(viewerCheck.link);
+        renderBar();
+      } });
+      const root = el("label", { class: "ytd-dl-ig-viewer-check", title: "Add this reel to the batch" },
+        check, el("span", {}, "Select"));
+      shield(root);
+      document.body.append(root);
+      viewerCheck = { root, check, link };
+    }
+    viewerCheck.link = link;
+    viewerCheck.check.checked = selected.has(link);
+    const box = video.box;
+    // Sit below the existing Download pill (top-left of the player).
+    viewerCheck.root.style.transform = `translate(${box.left + 12}px, ${box.top + 60}px)`;
   }
 
   function viewerOpen() {
