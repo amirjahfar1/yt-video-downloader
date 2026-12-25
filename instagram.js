@@ -10,7 +10,8 @@
     [9999, "Best available"], [1080, "1080p"], [720, "720p"],
     [480, "480p"], ["mp3", "Audio only (MP3)"],
   ];
-  const REEL_PATH = /^\/reels?\/([\w-]{5,})\/?$/;
+  // Match /reel/ID/ anywhere in the path (profile reels links are /<user>/reel/<id>/).
+  const REEL_PATH = /\/reels?\/([\w-]{5,})(?:\/|$)/;
   const MIN_SIZE = 120;
 
   const canonicalFromPath = (pathname) => {
