@@ -162,6 +162,81 @@
 .ytd-dl-layer > .ytd-dl-panel { max-width: calc(100vw - 16px); max-height: min(520px, calc(100vh - 16px)); }
 .ytd-dl-progress.ytd-dl-on-top { z-index: 2147483000; }
 
+/* Instagram reels gallery: checkbox + mini download button on every thumbnail. */
+.ytd-dl-ig-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.ytd-dl-ig-card > * { pointer-events: auto; }
+.ytd-dl-ig-check {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #f1641e;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.ytd-dl-ig-mini {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 7px;
+  border-radius: 999px;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+.ytd-dl-ig-mini:hover { opacity: 1; }
+.ytd-dl-ig-mini svg { width: 16px; height: 16px; }
+.ytd-dl-ig-done .ytd-dl-ig-mini { background: #1e7d4a; }
+.ytd-dl-ig-done .ytd-dl-ig-mini:hover { background: #166337; }
+.ytd-dl-ig-busy .ytd-dl-ig-mini { background: #d6551a; }
+
+.ytd-dl-ig-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 2147483001;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border: 1px solid #eee0d5;
+  border-radius: 14px;
+  background: #fffaf5;
+  color: #222;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 13px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+.ytd-dl-ig-bar-count b { color: #f1641e; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ytd-dl-ig-bar-quality { display: inline-flex; align-items: center; gap: 8px; color: #6b5c4c; font-size: 12px; font-weight: 600; }
+.ytd-dl-ig-bar-quality select {
+  padding: 6px 10px;
+  border: 1.5px solid #e0d4c5;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+  font-size: 13px;
+  font-family: inherit;
+}
+.ytd-dl-ig-bar-quality select:focus { outline: none; border-color: #f1641e; }
+.ytd-dl-ig-bar-actions { display: flex; gap: 8px; }
+.ytd-dl-ig-bar .ytd-dl-ig-start, .ytd-dl-ig-bar .ytd-dl-ig-clear { width: auto; padding: 8px 16px; }
+@media (max-width: 640px) {
+  .ytd-dl-ig-bar { flex-wrap: wrap; gap: 10px; left: 16px; right: 16px; bottom: 16px; transform: none; max-width: none; }
+  .ytd-dl-ig-bar-count { flex: 1 1 100%; text-align: center; }
+}
+
 /* "Open folder" on finished downloads. */
 .ytd-dl-toast { display: flex; align-items: center; gap: 14px; }
 .ytd-dl-open-folder { flex: none; padding: 5px 12px; border: none; border-radius: 6px; background: #f1641e; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
