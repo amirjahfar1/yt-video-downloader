@@ -243,6 +243,22 @@
   .ytd-dl-ig-bar { flex-wrap: wrap; gap: 10px; left: 16px; right: 16px; bottom: 16px; transform: none; max-width: none; }
   .ytd-dl-ig-bar-count { flex: 1 1 100%; text-align: center; }
 }
+/* When a reel viewer modal is open, dock the bar to the top-right so it
+   doesn't cover the music row at the bottom of the player. */
+.ytd-dl-ig-bar.ytd-dl-ig-bar-compact {
+  top: 16px;
+  right: 16px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  padding: 8px 10px;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.ytd-dl-ig-bar-compact .ytd-dl-ig-bar-count b { font-size: 13px; }
+.ytd-dl-ig-bar-compact .ytd-dl-ig-bar-quality span { display: none; }
+.ytd-dl-ig-bar-compact .ytd-dl-ig-bar-quality select { padding: 4px 8px; font-size: 12px; }
+.ytd-dl-ig-bar-compact .ytd-dl-ig-start, .ytd-dl-ig-bar-compact .ytd-dl-ig-clear { padding: 6px 12px; font-size: 12px; }
 
 /* "Open folder" on finished downloads. */
 .ytd-dl-toast { display: flex; align-items: center; gap: 14px; }

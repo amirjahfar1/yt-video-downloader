@@ -142,6 +142,17 @@
     const n = selected.size;
     bar.count.textContent = `${n} reel${n === 1 ? "" : "s"} selected`;
     bar.start.textContent = `Download ${n}`;
+    // When a reel viewer modal is open, slide the bar out of its way (the player
+    // hides the music row behind a fixed bottom-center element).
+    bar.root.classList.toggle("ytd-dl-ig-bar-compact", modalOpen());
+  }
+
+  function modalOpen() {
+    for (const dialog of document.querySelectorAll('[role="dialog"]')) {
+      const box = dialog.getBoundingClientRect();
+      if (box.width > innerWidth * 0.5 && box.height > innerHeight * 0.5) return true;
+    }
+    return false;
   }
 
   function clearSelection() {
