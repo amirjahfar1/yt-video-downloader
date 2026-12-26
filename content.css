@@ -157,8 +157,13 @@
 /* Some sites switch off clicks for the whole page while a dialog is open. */
 .ytd-dl-layer > *, .ytd-dl-progress, .ytd-dl-toast { pointer-events: auto; }
 .ytd-dl-layer > .ytd-dl-button, .ytd-dl-layer > .ytd-dl-panel { position: fixed; top: 0; left: 0; margin: 0; }
-.ytd-dl-layer > .ytd-dl-button { opacity: 0.92; white-space: nowrap; }
+.ytd-dl-layer > .ytd-dl-button {
+  width: 32px; height: 32px; padding: 0; gap: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  opacity: 0.92; white-space: nowrap; border-radius: 999px;
+}
 .ytd-dl-layer > .ytd-dl-button:hover { opacity: 1; }
+.ytd-dl-layer > .ytd-dl-button svg { width: 16px; height: 16px; }
 .ytd-dl-layer > .ytd-dl-panel { max-width: calc(100vw - 16px); max-height: min(520px, calc(100vh - 16px)); }
 .ytd-dl-progress.ytd-dl-on-top { z-index: 2147483000; }
 

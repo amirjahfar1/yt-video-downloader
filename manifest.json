@@ -65,7 +65,8 @@
       "js": [
         "common.js",
         "social.js",
-        "instagram.js"
+        "instagram.js",
+        "pinterest.js"
       ],
       "css": [
         "content.css"

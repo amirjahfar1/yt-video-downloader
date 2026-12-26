@@ -4,6 +4,7 @@
 
 (() => {
   const { ACTIVE, state, el, icon, send, shield, stop, statusText, qualityRows, load, toast, progress } = YTD;
+  const DEFAULT_QUALITY = 720;
   const MIN_WIDTH = 160;
   const MIN_HEIGHT = 120;
   const PLAYERS = 'video, iframe[src*="dailymotion.com/player"]'; // Dailymotion plays inside a frame
@@ -144,18 +145,19 @@
   }
 
   function createButton(video) {
-    const entry = { video, link: null, hovering: false, text: el("span") };
+    const entry = { video, link: null, hovering: false };
     entry.root = el("button", {
-      class: "ytd-dl-button", type: "button",
+      class: "ytd-dl-button ytd-dl-mini", type: "button",
       onclick: () => {
         const job = jobOf(entry.link);
         if (panel?.entry === entry) closePanel();
         else if (job) stop([job]);
+        else if (onPinterest) directDownload(entry);
         else openPanel(entry);
       },
       onmouseenter: () => { entry.hovering = true; render(entry); },
       onmouseleave: () => { entry.hovering = false; render(entry); },
-    }, icon(), entry.text);
+    }, icon());
     shield(entry.root);
     layer.append(entry.root);
     buttons.set(video, entry);
@@ -168,11 +170,23 @@
     const job = jobOf(entry.link);
     const open = panel?.entry === entry;
     const done = !job && state.downloaded.has(entry.link);
-    const text = job ? (entry.hovering ? "Stop" : statusText(job)) : done ? (entry.hovering || open ? "Download again" : "Downloaded") : "Download";
-    if (entry.text.textContent !== text) entry.text.textContent = text;
+    const title = job ? (entry.hovering ? "Stop" : statusText(job))
+      : done ? (entry.hovering || open ? "Download again" : "Downloaded")
+      : onPinterest ? `Download (${DEFAULT_QUALITY}p)` : "Download";
+    if (entry.root.title !== title) entry.root.title = title;
     entry.root.classList.toggle("ytd-dl-busy", Boolean(job));
     entry.root.classList.toggle("ytd-dl-done", done);
     entry.root.classList.toggle("ytd-dl-open", open);
+  }
+
+  async function directDownload(entry) {
+    if (!entry.link || jobOf(entry.link)) return;
+    try {
+      await send({ type: "download", items: [{ videoId: entry.link, quality: DEFAULT_QUALITY }] });
+      toast(`Download started (${DEFAULT_QUALITY}p)`);
+    } catch (error) {
+      toast(error.message);
+    }
   }
 
   // Once a second: find videos and the posts they belong to.
